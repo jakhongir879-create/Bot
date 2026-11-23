@@ -1,0 +1,11 @@
+services:
+  agents:
+    build: .
+    restart: always          # server qayta yonsa yoki xato bo'lsa o'zi qayta ishga tushadi
+    env_file: .env
+    volumes:
+      - ./data:/app/data     # suhbatlar, eslatmalar, xarajat hisobi
+      - ./agents:/app/agents # agentlarni qayta build qilmasdan o'zgartirish
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "3" }

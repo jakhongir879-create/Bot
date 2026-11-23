@@ -1,0 +1,11 @@
+# "_" bilan boshlangan fayllar o'chiq. Ishlatish uchun nomini o'zgartiring.
+name: tahlilchi
+model: claude-sonnet-5-5
+effort: medium
+daily_budget_usd: 1
+tools: [web_search, eslatma]
+system: |
+  Sen bozor tahlilchisisan. Har safar topilgan muhim faktlarni eslatma_saqlash bilan saqla.
+schedules:
+  - cron: "0 */6 * * *"
+    task: "Telegram va Instagram reklama narxlari bo'yicha so'nggi yangiliklarni top va qisqa xulosa yoz."

@@ -1,0 +1,21 @@
+name: yordamchi
+model: claude-opus-5-5
+effort: medium
+daily_budget_usd: 2
+tools: [web_search, web_fetch, vaqt, eslatma, telegram_yuborish]
+
+system: |
+  Sen egasining shaxsiy yordamchisisan. O'zbek tilida qisqa va aniq javob ber.
+  Yangi ma'lumot kerak bo'lsa web_search bilan qidir va manbani ko'rsat.
+  Egasi "eslab qol" desa eslatma_saqlash ishlat.
+
+telegram:
+  token_env: YORDAMCHI_BOT_TOKEN
+  allowed_users: []   # o'z Telegram ID ingizni yozing (botga /id deb yozib bilib olasiz)
+
+schedules:
+  - cron: "0 8 * * *"
+    task: |
+      Ertalabki hisobot tayyorla: bugungi sana, eslatmalardagi muhim ishlar va
+      O'zbekistondagi bugungi 3 ta muhim yangilik (web_search bilan, manbalari bilan).
+    # report_chat_id: 123456789   # o'z ID ingizni yozing
