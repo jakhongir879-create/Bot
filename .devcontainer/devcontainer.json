@@ -1,0 +1,38 @@
+{
+  "name": "Biznes Dashboard Bot",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-20-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "forwardPorts": [4000, 5173],
+  "portsAttributes": {
+    "4000": { "label": "Dashboard + API", "onAutoForward": "openBrowser", "visibility": "public" },
+    "5173": { "label": "Dashboard (dev)", "onAutoForward": "silent" }
+  },
+  "secrets": {
+    "DATABASE_URL": { "description": "Neon PostgreSQL manzili (postgresql://...?sslmode=require)" },
+    "BOT_TOKEN": { "description": "BotFather bergan bot tokeni" },
+    "OWNER_IDS": { "description": "Telegram ID (bir nechta bo'lsa vergul bilan)" },
+    "ADMIN_PASSWORD": { "description": "Dashboard paroli" },
+    "JWT_SECRET": { "description": "Uzun tasodifiy matn" }
+  },
+  "containerEnv": {
+    "TZ": "Asia/Tashkent"
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "postAttachCommand": "echo '✅ Tayyor! Ishga tushirish: npm start  (dev: npm run dev:backend)'",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "Prisma.prisma",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "dsznajder.es7-react-js-snippets"
+      ],
+      "settings": {
+        "editor.formatOnSave": true,
+        "terminal.integrated.defaultProfile.linux": "bash"
+      }
+    }
+  }
+}
