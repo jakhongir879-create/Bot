@@ -1,5 +1,6 @@
 // Design system check page: every primitive in every state, in isolation.
 import { useState } from 'react'
+import { BRAND } from '../brand.js'
 import { Smartphone, MonitorPlay, Clapperboard, Mic, Captions, Plus, Sun, Moon } from 'lucide-react'
 import {
   Button, CreditBadge, TypeCardGroup, StyleCardGroup, Dropzone, TranscriptEditor,
@@ -48,7 +49,7 @@ export default function DesignPage() {
   return (
     <div className="min-h-screen bg-bg">
       <header className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-border bg-bg/95 px-4 backdrop-blur">
-        <span className="whitespace-nowrap font-display text-lg font-extrabold">Montaj<span className="hidden sm:inline"> · dizayn</span></span>
+        <span className="whitespace-nowrap font-display text-lg font-extrabold">{BRAND.name}<span className="hidden sm:inline"> · dizayn</span></span>
         <div className="flex items-center gap-2">
           <CreditBadge value={320} />
           <LanguageSwitcher value={lang} onChange={setLang} />

@@ -31,7 +31,7 @@ test('A-H2 delete account signs out and removes the data', async ({ page, signIn
 test('every link and button has a name (logo, header, tab bar)', async ({ page, signIn }) => {
   await signIn()
   await page.goto('/app')
-  await expect(page.getByRole('link', { name: 'Montaj', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Sozla', exact: true })).toBeVisible()
   const nameless = await page.evaluate(() => [...document.querySelectorAll('a,button')]
     .filter((el) => el.offsetParent !== null && !(el.getAttribute('aria-label') || el.textContent.trim())).map((el) => el.outerHTML.slice(0, 80)))
   expect(nameless).toEqual([])

@@ -2,6 +2,7 @@
 import { Link } from 'react-router'
 import { Upload, FileCheck2, Sparkles, Scissors, Captions, Music } from 'lucide-react'
 import { Logo } from '../layout/Logo.jsx'
+import { BRAND } from '../brand.js'
 import { PricingCard, Faq, LanguageSwitcher } from '../ui/index.jsx'
 import { usePackages } from '../data/queries.js'
 import { formatSom } from '../data/seed.js'
@@ -35,7 +36,7 @@ export default function Landing() {
         <section className="mx-auto grid max-w-[var(--layout-site-max)] items-center gap-10 px-4 py-12 md:grid-cols-2 md:py-20">
           <div>
             <p className="text-sm font-semibold text-accent">O'zbek tilidagi videolar uchun</p>
-            <h1 className="mt-3 text-[clamp(2rem,5vw,3rem)] font-extrabold leading-tight">Siz gapiring. Montajni biz qilamiz.</h1>
+            <h1 className="mt-3 text-[clamp(2rem,5vw,3rem)] font-extrabold leading-tight">{BRAND.tagline}</h1>
             <p className="mt-4 max-w-md text-lg text-text-muted">Xom videoni yuklang: bir necha daqiqada Instagram, TikTok va YouTube uchun tayyor ko'rinishda qaytaramiz.</p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link to="/kirish" className="inline-flex h-12 items-center rounded-md bg-accent px-6 font-semibold text-on-accent hover:bg-accent-hover">Birinchi videoni yuklash</Link>
@@ -88,7 +89,7 @@ export default function Landing() {
         </section>
       </main>
 
-      <footer className="border-t border-border py-8 text-center text-sm text-text-muted">© 2026 Montaj · <a href="#oferta" className="underline">Oferta</a> · <a href="#maxfiylik" className="underline">Maxfiylik</a></footer>
+      <footer className="border-t border-border py-8 text-center text-sm text-text-muted">© 2026 {BRAND.name} · <a href="#oferta" className="underline">Oferta</a> · <a href="#maxfiylik" className="underline">Maxfiylik</a></footer>
     </div>
   )
 }

@@ -1,0 +1,7 @@
+{
+  "name": "Sozla",
+  "avoid": ["Montiy", "Monty", "MontyUz", "Nuvi"],
+  "domains": ["montiy.app", "monty.uz"],
+  "colors": ["#f6f5f2", "#f1cdcf", "#18151e"],
+  "palette": { "accent": "#0b6e66", "accent-dark-mode": "#3fd1c0" }
+}

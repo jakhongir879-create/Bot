@@ -1,4 +1,4 @@
-/* Generated from tokens.json + tokens.dark.json. Do not edit by hand. */
+/* Generated from tokens.json + tokens.dark.json by build-tokens.py. Do not edit by hand. */
 :root {
   --color-bg: #ffffff;
   --color-surface: #f5f6f8;
@@ -7,9 +7,9 @@
   --color-border-input: #858d99;
   --color-text: #121417;
   --color-text-muted: #5a636f;
-  --color-accent: #3056d3;
-  --color-accent-hover: #2546b5;
-  --color-accent-soft: #e8eefc;
+  --color-accent: #0b6e66;
+  --color-accent-hover: #095a54;
+  --color-accent-soft: #e3f3f1;
   --color-on-accent: #ffffff;
   --color-credit: #8a5a00;
   --color-credit-soft: #fdf3dc;
@@ -71,10 +71,10 @@
     --color-border-input: #7d8794;
     --color-text: #f2f4f7;
     --color-text-muted: #a3acb8;
-    --color-accent: #7c9cff;
-    --color-accent-hover: #99b2ff;
-    --color-accent-soft: #1d2747;
-    --color-on-accent: #0b1020;
+    --color-accent: #3fd1c0;
+    --color-accent-hover: #6fe0d3;
+    --color-accent-soft: #0f2e2b;
+    --color-on-accent: #03201d;
     --color-credit: #f2c25b;
     --color-credit-soft: #2e2410;
     --color-danger: #ff8a8a;
@@ -94,10 +94,10 @@
   --color-border-input: #7d8794;
   --color-text: #f2f4f7;
   --color-text-muted: #a3acb8;
-  --color-accent: #7c9cff;
-  --color-accent-hover: #99b2ff;
-  --color-accent-soft: #1d2747;
-  --color-on-accent: #0b1020;
+  --color-accent: #3fd1c0;
+  --color-accent-hover: #6fe0d3;
+  --color-accent-soft: #0f2e2b;
+  --color-on-accent: #03201d;
   --color-credit: #f2c25b;
   --color-credit-soft: #2e2410;
   --color-danger: #ff8a8a;

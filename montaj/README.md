@@ -1,4 +1,6 @@
-# Montaj
+# Sozla
+
+Working folder name: `montaj/` (Uzbek for "video editing").
 
 AI video montage for Uzbek speakers: upload a video, approve the transcript, get a cut reels with captions. Telegram bot + Mini App + web.
 
