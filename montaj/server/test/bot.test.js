@@ -185,3 +185,20 @@ test('reference in the bot: a video captioned "namuna" is kept and attached to t
   await bot.handleUpdate(vid('x', 'namunali video emas'))
   assert.match(last('sendMessage').text, /Qaysi uslubda/) // "namunali" is not the keyword
 })
+
+test('done video: the 📲 Instagram button queues a post at the next slot, or asks to connect first', async () => {
+  const u = (await pool.query('select id from users where telegram_id=777')).rows[0]
+  const m = (await pool.query(`insert into montages (user_id, style_id, source_channel, status, output_key, edit_plan)
+    select $1, id, 'telegram', 'done', 'u/x/montaj.mp4', '{"title":"Video"}' from styles where slug='sof' returning id`, [u.id])).rows[0]
+  sent.length = 0
+  await bot.handleUpdate(cb(`ig:${m.id}`))
+  assert.match(last('sendMessage').text, /Avval Instagram akkauntini ulang/)
+  const posts = await import('../src/services/posts.js')
+  await posts.saveAccount(u.id, { igUserId: '1', username: 'test', token: 't', expiresIn: 86400 * 60 })
+  await bot.handleUpdate(cb(`ig:${m.id}`))
+  assert.match(last('sendMessage').text, /Instagram navbatida/)
+  const p = (await pool.query(`select status, scheduled_at from posts where montage_id=$1`, [m.id])).rows
+  assert.equal(p.length, 1); assert.equal(p[0].status, 'scheduled')
+  await bot.handleUpdate(cb(`ig:${m.id}`)) // a second tap does not add a second post
+  assert.equal((await pool.query(`select count(*)::int n from posts where montage_id=$1`, [m.id])).rows[0].n, 1)
+})

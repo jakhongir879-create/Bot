@@ -1,4 +1,5 @@
 import express from 'express'
+import { createHmac } from 'node:crypto'
 import helmet from 'helmet'
 import cookieParser from 'cookie-parser'
 import rateLimit from 'express-rate-limit'
@@ -16,6 +17,8 @@ import * as click from './payments/click.js'
 import { storage } from './storage/index.js'
 import { alertAdmins } from './queue.js'
 import { toSrt } from './services/srt.js'
+import * as posts from './services/posts.js'
+import { instagram } from './social/instagram.js'
 import { CAPTION_LOOKS, CAPTION_POS, CAPTION_SIZE, MUSIC } from './render/ffmpeg.js'
 
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next)
@@ -189,6 +192,48 @@ export function createApp({ telegramWebhook } = {}) {
     res.set('content-type', 'application/x-subrip; charset=utf-8')
     res.attachment(`${(m.title || 'montaj').replace(/[^\p{L}\p{N} _-]/gu, '')}.srt`)
     res.send(toSrt(m.transcript, m.edit_plan?.script ?? 'latin'))
+  }))
+
+  // ---- SMM: Instagram account, post queue, weekly slots ------------------------------------
+  const igState = (userId) => { const t = Date.now().toString(36); return `${userId}.${t}.${createHmac('sha256', config.JWT_SECRET).update(`ig:${userId}.${t}`).digest('base64url')}` }
+  const igUser = (state) => {
+    const [u, t, sig] = String(state ?? '').split('.')
+    const ok = u && t && sig === createHmac('sha256', config.JWT_SECRET).update(`ig:${u}.${t}`).digest('base64url') && Date.now() - parseInt(t, 36) < 15 * 60_000
+    return ok ? u : null
+  }
+  app.get('/social/instagram', requireUser, ah(async (req, res) => res.json(await posts.account(req.user.id))))
+  app.post('/social/instagram/connect', requireUser, ah(async (req, res) => res.json({ url: instagram.authorizeUrl(igState(req.user.id)) })))
+  app.get('/social/instagram/callback', ah(async (req, res) => {
+    const userId = igUser(req.query.state)
+    if (!userId || !req.query.code) return res.redirect(`${config.WEB_ORIGIN}/app/smm?ig=error`)
+    try { await posts.saveAccount(userId, await instagram.exchange(String(req.query.code))); res.redirect(`${config.WEB_ORIGIN}/app/smm?ig=ok`) }
+    catch (e) { console.error('[instagram] connect', e.message); res.redirect(`${config.WEB_ORIGIN}/app/smm?ig=error`) }
+  }))
+  app.delete('/social/instagram', requireUser, ah(async (req, res) => { await posts.disconnect(req.user.id); res.sendStatus(204) }))
+  app.get('/social/slots', requireUser, ah(async (req, res) => res.json(await posts.getSlots(req.user.id))))
+  app.put('/social/slots', requireUser, ah(async (req, res) => {
+    const { slots } = body(z.object({ slots: z.array(z.object({ dow: z.number().int().min(0).max(6), minute: z.number().int().min(0).max(1439) })).max(28) }), req)
+    res.json(await posts.setSlots(req.user.id, slots))
+  }))
+  app.get('/posts', requireUser, ah(async (req, res) => res.json((await posts.list(req.user.id)).map(posts.toPublic))))
+  app.post('/posts', requireUser, ah(async (req, res) => {
+    const b = body(z.object({ montageId: z.string().max(40), clip: z.number().int().min(0).max(19).nullable().optional(), caption: z.string().max(2200).optional() }), req)
+    res.status(201).json(posts.toPublic(await posts.fromMontage(req.user.id, b.montageId, { clip: b.clip ?? null, caption: b.caption })))
+  }))
+  app.patch('/posts/:id', requireUser, ah(async (req, res) => {
+    const { caption } = body(z.object({ caption: z.string().max(2200) }), req)
+    res.json(posts.toPublic(await posts.setCaption(req.user.id, id(req), caption)))
+  }))
+  app.post('/posts/:id/approve', requireUser, ah(async (req, res) => {
+    const { when } = body(z.object({ when: z.union([z.enum(['now', 'slot']), z.string().datetime({ offset: true })]).default('slot') }), req)
+    res.json(posts.toPublic(await posts.approve(req.user.id, id(req), when)))
+  }))
+  app.post('/posts/:id/cancel', requireUser, ah(async (req, res) => res.json(posts.toPublic(await posts.cancel(req.user.id, id(req))))))
+  app.get('/posts/:id/media/:n', requireUser, ah(async (req, res) => {
+    const p = await posts.get(req.user.id, id(req))
+    const m = p.media[Number(req.params.n)]
+    if (!m) throw notFound()
+    res.json({ url: await storage.getUrl(m.key) })
   }))
 
   // ---- billing ------------------------------------------------------------------------------

@@ -134,3 +134,16 @@ export async function listPayments() {
   return (await call('GET', '/payments')).map((p) => ({ id: p.id, packageSlug: p.package_slug, packageName: p.package_name, provider: p.provider,
     amount: p.amount_tiyin / 100, status: p.status, createdAt: new Date(p.created_at).getTime() }))
 }
+
+/* SMM: Instagram account, post queue, weekly slots ------------------------------------------------ */
+export const getInstagram = () => call('GET', '/social/instagram')
+export async function connectInstagram() { window.location.href = (await call('POST', '/social/instagram/connect')).url }
+export const disconnectInstagram = () => call('DELETE', '/social/instagram')
+export const getSlots = () => call('GET', '/social/slots')
+export const setSlots = (slots) => call('PUT', '/social/slots', { slots })
+export const listPosts = () => call('GET', '/posts')
+export const createPost = ({ montageId, clip = null, caption }) => call('POST', '/posts', { montageId, clip, caption })
+export const setPostCaption = (id, caption) => call('PATCH', `/posts/${id}`, { caption })
+export const approvePost = (id, when = 'slot') => call('POST', `/posts/${id}/approve`, { when })
+export const cancelPost = (id) => call('POST', `/posts/${id}/cancel`)
+export const getPostMedia = async (id, n = 0) => (await call('GET', `/posts/${id}/media/${n}`)).url

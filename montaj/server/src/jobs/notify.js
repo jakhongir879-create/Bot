@@ -105,7 +105,7 @@ export async function notifyUser(m, kind) {
     return
   }
   if (kind === 'done') {
-    const kb = new InlineKeyboard().webApp(t('Ochish'), appUrl(`/app/montaj/${m.id}`))
+    const kb = new InlineKeyboard().webApp(t('Ochish'), appUrl(`/app/montaj/${m.id}`)).text(t('📲 Instagramga'), `ig:${m.id}`)
     const dir = await mkdtemp(path.join(tmpdir(), 'tg-'))
     try {
       // a podcast: one video per clip; otherwise the single montage

@@ -6,8 +6,8 @@ Read this first in a new session. Repo `jakhongir879-create/bot`, branch `claude
 Sozla: Uzbek-language AI video montage (a clean-room rebuild of Montiy's features, own brand). Upload a video → Uzbek speech becomes text → the user checks/edits it → FFmpeg cuts pauses/fillers, adds word-by-word captions (Latin or Cyrillic), levels the voice → finished reels in the web app and in Telegram.
 
 ## Done and tested
-- `server/` Node 22 + Express + Postgres (pg) + pg-boss + grammY + FFmpeg. 56 tests (`npm test`, needs local Postgres on :54329).
-- `web/` React + Vite + Tailwind; Telegram Mini App + website; UZ / ЎЗ / RU. `e2e/` Playwright: 82 cases.
+- `server/` Node 22 + Express + Postgres (pg) + pg-boss + grammY + FFmpeg. 60 tests (`npm test`, needs local Postgres on :54329).
+- `web/` React + Vite + Tailwind; Telegram Mini App + website; UZ / ЎЗ / RU. `e2e/` Playwright: 84 cases.
 - Credits (90-day lots, refund on failure), trial 5 000 so'm, packs Bloger/Biznes/Agentlik, Payme + Click webhooks (simulated tests only), receipts and admin alerts in Telegram, admin bot commands `/kredit <tg_id> <n> [days]` and `/stat`.
 - Re-edit (reopen the text, re-render; first one free), multi-part upload (hook + main + CTA), Cyrillic captions, voice clean-up (RNNoise), **subtitles-only type** (no cuts, original size, 3⚡ per started minute), **caption look picker** on S06 (5 looks, top/middle/bottom, 3 sizes, captions on/off; in the web app and as a 🎨 menu on the bot's approval message). Dars stays captionless unless the user switches captions on. **Background music**: 3 built-in tracks we synthesised ourselves (`server/scripts/make-music.mjs` → `assets/music/`, no licence issue): Sokin (default for Sof), Quvnoq (Sarlavha), Ilhom, or none; ducks under speech (sidechain), fades out; picker with previews on S06 and a 🎵 button on the bot's approval message.
 - **Live Telegram test passed** (2026-12-03): real bot, real file download, render, video sent back to the chat.
@@ -16,6 +16,12 @@ Sozla: Uzbek-language AI video montage (a clean-room rebuild of Montiy's feature
 **Podcast clips** (type `podcast`, style `klip`, 30⚡ per selected clip): upload up to 90 min → transcribe → `services/clips.js` suggests up to 5 non-overlapping 20–60 s clips (opens on a question/number/strong word, ends on a full sentence; top 3 preselected) → the user ticks clips (web checkboxes, bot ✅/⬜ number buttons) → each clip is rendered as its own 1080×1920 reels with captions, music, cuts and its own .srt; sent one by one in Telegram. Reframing: the podcast keeps its wide frame and each kept range is cropped to 9:16 around the talking face (`render/reframe.js`: skin colour in the upper 40 % of the frame × movement, with hysteresis; pure FFmpeg, no ML). On the owner's cafe clip 4 of 6 sampled frames had the face fully centred; fast pans and a hand in front of the face still miss. Limits: heuristic ranking (an LLM can replace `score()`), fake STT has no meaning, so judge it with real STT.
 
 **Vlog** (type `blog`, style `vlog`, 35⚡): up to 10 clips picked at once (10 min in all) → no STT; each clip becomes a ~3 s shot after a short lead-in, the rest a restorable cut on S06 ("Lavhalarni tekshiring") → one 1080×1920 reel under music (Quvnoq by default), the clips' own sound at −14 dB, no captions by default. Web only (the bot takes one file at a time).
+
+**SMM desk** (`/app/smm`, `services/posts.js`, `social/instagram.js`, migration 0010):
+- Instagram account via OAuth ("Instagram API with Instagram Login"; token stored AES-GCM-encrypted, refreshed daily when <10 days left). `IG_DRIVER=fake` (default) for dev/tests; `graph` needs `IG_APP_ID`, `IG_APP_SECRET`, `IG_REDIRECT_URI` (= `https://api.<domain>/social/instagram/callback`) from a Meta app with `instagram_business_basic` + `instagram_business_content_publish`, and the host `graph.instagram.com` / `api.instagram.com` reachable. Field names follow Meta's docs as of writing: re-check when going live.
+- Post queue: a finished video (or one podcast clip) → draft with caption → «Tasdiqlash: jadval bo'yicha» or «Hozir chiqarish» → the `publish-posts` cron (every minute) publishes; 3 attempts, then `failed` with the reason (editable, approve again). One post per video.
+- Cycles: weekly slots in Tashkent time (presets: every day 19:00, Mon/Wed/Fri 19:00, weekdays 12:30); each approved post takes the next free slot.
+- Bot: «📲 Instagramga» under every finished video queues it at the next slot.
 
 ## Not done / known gaps (from the owner's first live test)
 1. **Real Uzbek STT never ran** (fake text in tests). Needs an ElevenLabs key (environment → Network secrets, host `api.elevenlabs.io`, header `xi-api-key`) and 3–5 real clips + what was said → `server/scripts/stt-bench.mjs`.

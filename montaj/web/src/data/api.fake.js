@@ -219,3 +219,47 @@ export async function getDownloadUrl() {
   await wait(80)
   return import.meta.env.VITE_DEMO_VIDEO_URL || null
 }
+
+/* SMM (demo): an Instagram account, a post queue and weekly slots, all in this browser ----------- */
+const smm = () => (db.smm ??= { account: null, slots: [{ dow: 1, minute: 1140 }, { dow: 3, minute: 1140 }, { dow: 5, minute: 1140 }], posts: [] })
+export async function getInstagram() { await wait(80); const a = smm().account; return a ? { connected: true, username: a } : { connected: false } }
+export async function connectInstagram() { await wait(400); smm().account = 'sizning_sahifangiz'; save() }
+export async function disconnectInstagram() { await wait(100); smm().account = null; save() }
+export async function getSlots() { await wait(60); return structuredClone(smm().slots) }
+export async function setSlots(slots) { await wait(150); smm().slots = slots; save(); return structuredClone(slots) }
+export async function listPosts() {
+  await wait(80)
+  for (const p of smm().posts) if (p.status === 'scheduled' && new Date(p.scheduledAt) <= new Date()) { p.status = 'published'; p.publishedAt = new Date().toISOString(); p.permalink = 'https://www.instagram.com/' }
+  save(); return structuredClone(smm().posts)
+}
+export async function createPost({ montageId, clip = null, caption }) {
+  await wait(200)
+  const m = find(montageId)
+  const open = smm().posts.find((p) => p.montageId === montageId && p.clip === clip && p.status !== 'cancelled')
+  if (open) return structuredClone(open)
+  const p = { id: uid(), kind: 'reel', status: 'draft', montageId, clip, caption: caption ?? m.title, media: [{ type: 'video' }], createdAt: new Date().toISOString() }
+  smm().posts.unshift(p); save(); return structuredClone(p)
+}
+export async function setPostCaption(id, caption) { await wait(100); const p = smm().posts.find((x) => x.id === id); p.caption = caption; save(); return structuredClone(p) }
+function nextSlot() {
+  const taken = new Set(smm().posts.filter((p) => p.status === 'scheduled').map((p) => p.scheduledAt))
+  const now = Date.now() + 5 * 60_000
+  for (let d = 0; d < 56; d++) {
+    const day = new Date(now + d * 86_400_000)
+    for (const s of [...smm().slots].sort((a, b) => a.minute - b.minute)) {
+      if (s.dow !== day.getDay()) continue
+      const at = new Date(day); at.setHours(Math.floor(s.minute / 60), s.minute % 60, 0, 0)
+      if (at.getTime() > now && !taken.has(at.toISOString())) return at.toISOString()
+    }
+  }
+  return new Date().toISOString()
+}
+export async function approvePost(id, when = 'slot') {
+  await wait(200)
+  if (!smm().account) throw new ApiError('no_instagram', 'Avval Instagram akkauntini ulang')
+  const p = smm().posts.find((x) => x.id === id)
+  p.status = 'scheduled'; p.scheduledAt = when === 'now' ? new Date().toISOString() : when === 'slot' ? nextSlot() : when
+  save(); return structuredClone(p)
+}
+export async function cancelPost(id) { await wait(100); const p = smm().posts.find((x) => x.id === id); p.status = 'cancelled'; save(); return structuredClone(p) }
+export async function getPostMedia() { return import.meta.env.VITE_DEMO_VIDEO_URL || null }

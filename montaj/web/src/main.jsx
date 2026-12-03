@@ -17,6 +17,7 @@ import Montage from './pages/app/Montage.jsx'
 import History from './pages/app/History.jsx'
 import Balance from './pages/app/Balance.jsx'
 import Profile from './pages/app/Profile.jsx'
+import Smm from './pages/app/Smm.jsx'
 
 // Telegram Mini App: follow its colour scheme.
 const tg = window.Telegram?.WebApp
@@ -45,7 +46,8 @@ const router = makeRouter([
       { path: 'balans', element: <Balance /> },                         // S15
       { path: 'tarix', element: <History /> },                          // S16
       { path: 'taklif', element: <ComingSoon title="Do'stni taklif qilish" text="Taklif dasturi to'lovlar ulangandan keyin ochiladi." /> }, // S17
-      { path: 'profil', element: <Profile /> },                         // S18
+      { path: 'profil', element: <Profile /> },
+      { path: 'smm', element: <Smm /> },                               // SMM: Instagram queue and cycles                         // S18
     ],
   },
   { path: '*', element: <NotFound /> },

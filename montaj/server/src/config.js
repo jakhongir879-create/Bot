@@ -32,6 +32,12 @@ const Env = z.object({
   CLICK_MERCHANT_ID: z.string().optional(),
   CLICK_SECRET_KEY: z.string().optional(),
 
+  IG_DRIVER: z.enum(['graph', 'fake']).default('fake'),
+  IG_APP_ID: z.string().optional(),
+  IG_APP_SECRET: z.string().optional(),
+  IG_REDIRECT_URI: z.string().url().optional(),
+  IG_GRAPH_VERSION: z.string().default('v21.0'),
+
   RUN_JOBS: bool.default('true'),
   // per IP per minute. Mobile carriers put many users behind one IP (CGNAT), so not too low.
   AUTH_RATE_LIMIT: z.coerce.number().int().positive().default(60),
@@ -48,6 +54,7 @@ function load() {
     throw new Error('STORAGE_DRIVER=r2 needs R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET')
   }
   if (c.STT_DRIVER === 'elevenlabs' && !c.ELEVENLABS_API_KEY) throw new Error('STT_DRIVER=elevenlabs needs ELEVENLABS_API_KEY')
+  if (c.IG_DRIVER === 'graph' && !(c.IG_APP_ID && c.IG_APP_SECRET && c.IG_REDIRECT_URI)) throw new Error('IG_DRIVER=graph needs IG_APP_ID, IG_APP_SECRET, IG_REDIRECT_URI')
   if (c.BOT_MODE !== 'off' && !c.TELEGRAM_BOT_TOKEN) throw new Error('BOT_MODE needs TELEGRAM_BOT_TOKEN')
   if (c.NODE_ENV === 'production' && (c.STORAGE_DRIVER === 'local' || c.STT_DRIVER === 'fake')) {
     throw new Error('production needs STORAGE_DRIVER=r2 and a real STT_DRIVER')

@@ -2,7 +2,7 @@
 import { useParams, useNavigate, Link } from 'react-router'
 import { useState, useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Download, FileText, Wrench, Film, AlertCircle, XCircle, Sparkles } from 'lucide-react'
+import { Download, FileText, Wrench, Film, AlertCircle, XCircle, Sparkles, Camera } from 'lucide-react'
 import * as api from '../../data/api.js'
 import { qk, useMontage, useMe } from '../../data/queries.js'
 import { TranscriptEditor, ProgressCard, Button, EmptyState, Toast } from '../../ui/index.jsx'
@@ -85,6 +85,9 @@ export default function Montage() {
     catch (e) { setMsg({ kind: 'error', text: errText(t, e), code: e.code }) }
     finally { setBusy(false) }
   }
+
+  /** A post draft for this video (or one clip), opened on the SMM desk for the caption and one-tap approval. */
+  const toInstagram = (clip = null) => run(async () => { const p = await api.createPost({ montageId: m.id, clip }); nav(`/app/smm?post=${p.id}`) })
 
   // S06 -----------------------------------------------------------------
   const cap = { look: 'klassik', pos: 'past', on: !['dars', 'vlog'].includes(m.styleSlug), ...m.caption }
@@ -211,7 +214,8 @@ export default function Montage() {
       return (
         <div className="mx-auto max-w-4xl">
           <PageHeader back="/app/tarix" title={t('Kliplar tayyor')} sub={`${title}. ` + t("Yana {n} kun saqlanadi, keyin o'chiriladi: yuklab oling.", { n: daysLeft })} />
-          <ClipResults m={m} />
+          {msg && <div className="mb-3"><Toast kind={msg.kind}>{msg.text}</Toast></div>}
+          <ClipResults m={m} onInstagram={toInstagram} />
         </div>
       )
     }
@@ -236,6 +240,7 @@ export default function Montage() {
             <Button icon={Download} disabled={!videoUrl} onClick={async () => { window.location.href = await api.getDownloadUrl(m.id) }}>{t('Yuklab olish')}</Button>
             {srtUrl && <a href={srtUrl} download={`${m.title}.srt`} className="inline-flex h-10 items-center gap-2 rounded-md bg-surface-2 px-4 text-sm font-semibold hover:bg-border"><FileText className="size-4" aria-hidden />{t('Subtitr (.srt)')}</a>}
             {api.downloadSrt && <Button variant="secondary" icon={FileText} onClick={() => api.downloadSrt(m.id, `${m.title}.srt`).catch((e) => setMsg({ kind: 'error', text: errText(t, e) }))}>{t('Subtitr (.srt)')}</Button>}
+            <Button variant="secondary" icon={Camera} loading={busy} onClick={() => toInstagram()}>{t('Instagramga chiqarish')}</Button>
           </div>
           <section aria-labelledby="fix-h" className="mt-6 rounded-lg bg-surface p-4">
             <h2 id="fix-h" className="flex items-center gap-2 font-semibold"><Wrench className="size-4" aria-hidden />{t("Nimanidir o'zgartirmoqchimisiz?")}</h2>

@@ -3,7 +3,7 @@ import { PgBoss } from 'pg-boss'
 import { createHash } from 'node:crypto'
 import { config } from './config.js'
 
-export const QUEUES = ['transcribe', 'render', 'notify', 'expire-credits', 'cleanup-files', 'stuck-montages']
+export const QUEUES = ['transcribe', 'render', 'notify', 'expire-credits', 'cleanup-files', 'stuck-montages', 'publish-posts', 'refresh-ig-tokens']
 let boss
 export async function getBoss() {
   if (boss) return boss

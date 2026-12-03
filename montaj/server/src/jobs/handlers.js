@@ -15,6 +15,7 @@ import { normalize, extractAudio, renderStyle, musicPathFor, mapTime, probe } fr
 import { toSrt } from '../services/srt.js'
 import { failAndRefund } from '../services/montages.js'
 import * as credits from '../services/credits.js'
+import * as posts from '../services/posts.js'
 import { notifyUser, sendReceipt, sendAdmin } from './notify.js'
 import { alertAdmins } from '../queue.js'
 
@@ -227,7 +228,10 @@ export async function stuckMontagesJob() {
   await q(`update montages set status='failed', error='transcribe timeout' where status='transcribing' and updated_at < now() - interval '1 hour'`)
 }
 
+export async function publishPostsJob() { await posts.publishDue() }
+export async function refreshTokensJob() { await posts.refreshTokens() }
+
 export const HANDLERS = {
   transcribe: transcribeJob, render: renderJob, notify: notifyJob,
-  'expire-credits': expireCreditsJob, 'cleanup-files': cleanupFilesJob, 'stuck-montages': stuckMontagesJob,
+  'expire-credits': expireCreditsJob, 'cleanup-files': cleanupFilesJob, 'stuck-montages': stuckMontagesJob, 'publish-posts': publishPostsJob, 'refresh-ig-tokens': refreshTokensJob,
 }

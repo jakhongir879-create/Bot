@@ -1,6 +1,6 @@
 import { NavLink, Outlet, Navigate, useLocation, Link } from 'react-router'
 import { useEffect, useRef } from 'react'
-import { Plus, History, Zap, User, WifiOff } from 'lucide-react'
+import { Plus, History, Zap, User, WifiOff, Megaphone } from 'lucide-react'
 import { useMe, qk } from '../data/queries.js'
 import { useQueryClient } from '@tanstack/react-query'
 import * as api from '../data/api.js'
@@ -11,6 +11,7 @@ import { Logo } from './Logo.jsx'
 const TABS = [
   { to: '/app', end: true, label: 'Yangi', icon: Plus },
   { to: '/app/tarix', label: 'Tarix', icon: History },
+  { to: '/app/smm', label: 'SMM', icon: Megaphone },
   { to: '/app/balans', label: 'Balans', icon: Zap },
   { to: '/app/profil', label: 'Profil', icon: User },
 ]

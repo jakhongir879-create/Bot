@@ -1,6 +1,6 @@
 // Podcast clips: pick the suggested clips on S06, watch and download each one on S08.
 import { useEffect, useState } from 'react'
-import { Download, Film } from 'lucide-react'
+import { Download, Film, Camera } from 'lucide-react'
 import * as api from '../../data/api.js'
 import { Button, CreditBadge } from '../../ui/index.jsx'
 import { useT } from '../../i18n/index.jsx'
@@ -48,7 +48,7 @@ export function ClipPicker({ clips, cost, onChange }) {
   )
 }
 
-function ClipCard({ id, clip, title }) {
+function ClipCard({ id, clip, title, onInstagram }) {
   const t = useT()
   const [url, setUrl] = useState()
   useEffect(() => { api.getDownloadUrl(id, clip.i).then(setUrl).catch(() => {}) }, [id, clip.i])
@@ -62,13 +62,16 @@ function ClipCard({ id, clip, title }) {
       <div className="p-3">
         <p className="font-semibold">{name}</p>
         <p className="line-clamp-2 text-sm text-text-muted">{clip.title}</p>
-        <div className="mt-2"><Button size="sm" variant="secondary" icon={Download} disabled={!url} onClick={async () => { window.location.href = await api.getDownloadUrl(id, clip.i) }}>{t('Yuklab olish')}</Button></div>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button size="sm" variant="secondary" icon={Download} disabled={!url} onClick={async () => { window.location.href = await api.getDownloadUrl(id, clip.i) }}>{t('Yuklab olish')}</Button>
+          {onInstagram && <Button size="sm" variant="secondary" icon={Camera} aria-label={`${name}: ${t('Instagramga chiqarish')}`} onClick={() => onInstagram(clip.i)}>Instagram</Button>}
+        </div>
       </div>
     </li>
   )
 }
 
-export function ClipResults({ m }) {
+export function ClipResults({ m, onInstagram }) {
   const ready = (m.clips ?? []).map((c, i) => ({ ...c, i: c.i ?? i })).filter((c) => c.ready)
-  return <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">{ready.map((c) => <ClipCard key={c.i} id={m.id} clip={c} title={m.title} />)}</ul>
+  return <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">{ready.map((c) => <ClipCard key={c.i} id={m.id} clip={c} title={m.title} onInstagram={onInstagram} />)}</ul>
 }

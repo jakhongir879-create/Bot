@@ -11,6 +11,8 @@ export async function startWorker({ renderConcurrency = Number(process.env.RENDE
   await boss.schedule('expire-credits', '7 * * * *', null, { tz: 'Asia/Tashkent' })
   await boss.schedule('cleanup-files', '13 3 * * *', null, { tz: 'Asia/Tashkent' })
   await boss.schedule('stuck-montages', '*/10 * * * *', null, { tz: 'Asia/Tashkent' })
+  await boss.schedule('publish-posts', '* * * * *', null, { tz: 'Asia/Tashkent' }) // due Instagram posts, every minute
+  await boss.schedule('refresh-ig-tokens', '23 4 * * *', null, { tz: 'Asia/Tashkent' })
   console.log('[worker] started')
   return boss
 }

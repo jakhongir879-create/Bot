@@ -9,6 +9,7 @@ export const {
   ApiError, loginWithTelegram, logout, getMe, updateMe, deleteMe, listTypes, listStyles, listPackages,
   createMontage, uploadMontageFile, getMontage, listMontages, saveTranscript, approveMontage, cancelMontage,
   requestFix, setMontageOptions, createPayment, completeTestPayment, listPayments,
+  getInstagram, connectInstagram, disconnectInstagram, getSlots, setSlots, listPosts, createPost, setPostCaption, approvePost, cancelPost, getPostMedia,
 } = impl
 export const getDownloadUrl = impl.getDownloadUrl ?? (async () => null)
 export const downloadSrt = impl.downloadSrt ?? null
