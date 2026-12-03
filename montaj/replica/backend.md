@@ -65,3 +65,14 @@ Webhook URLs to give the providers: `{API_PUBLIC_URL}/webhooks/payme`, `{API_PUB
 - [ ] privacy policy listing processors: Neon (DB), Cloudflare (files), ElevenLabs (speech), Telegram, Payme/Click: **to write before launch** (/replica-launch)
 - [ ] backups: Neon has point-in-time restore on paid plans; check it is on before launch
 - [x] CORS: only `WEB_ORIGIN`, with credentials
+
+## STT benchmark (run before choosing the provider)
+
+```bash
+cd montaj/server
+# clips/01.mp4 + clips/01.txt, 02.mp4 + 02.txt ... (20 real Uzbek clips: dialects, Russian words, street noise)
+# .txt = exactly what was said, including "ee" and repeats
+STT_DRIVER=elevenlabs node --env-file=.env scripts/stt-bench.mjs ./clips
+```
+
+Prints word error rate (WER) per clip and overall, writes `clips/stt-report.csv`. WER ignores case, punctuation and the different o'/g' apostrophes (unit-tested in `test/wer.test.js`). Rough guide: under 10% the approval step is a quick check; 10–20% users will edit a lot; over 20% the product feels broken.
