@@ -196,7 +196,7 @@ export function TranscriptEditor({ segments, onChange, cost, balance, onApprove,
           )}
         </div>
       ))}
-      <div className={cx('-mx-4 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur', stickyFooter && 'sticky bottom-0')}>
+      <div className={cx('-mx-4 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur', stickyFooter && 'sticky bottom-16 md:bottom-0')}>
         <div className="mb-2 flex items-center justify-between text-sm">
           <span className="text-text-muted">Montaj narxi</span>
           <span className="flex items-center gap-2"><CreditBadge value={cost} /><span className="text-text-muted">balans</span><CreditBadge value={balance} low={balance < cost} /></span>

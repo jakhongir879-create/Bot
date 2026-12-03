@@ -1,0 +1,176 @@
+// Data layer. FAKE implementation with the same signatures as the real API in
+// replica/architecture.md. /replica-backend swaps the bodies for fetch() calls;
+// no screen imports anything but these functions.
+import { TYPES, STYLES, PACKAGES, DEMO_TRANSCRIPT } from './seed.js'
+
+const KEY = 'montaj.fake.v1'
+const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms))
+const uid = () => (crypto.randomUUID?.() ?? Math.random().toString(36).slice(2))
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) return JSON.parse(raw)
+  } catch { /* storage blocked: memory only */ }
+  return { user: null, credits: 0, montages: [], payments: [] }
+}
+let db = load()
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(db)) } catch { /* ignore */ }
+}
+
+export class ApiError extends Error {
+  constructor(code, message) { super(message); this.code = code }
+}
+function needUser() {
+  if (!db.user) throw new ApiError('unauthorized', 'Avval tizimga kiring')
+  return db.user
+}
+
+/* auth ------------------------------------------------------------------- */
+export async function loginWithTelegram() {
+  await wait(400)
+  db.user ??= { id: uid(), firstName: 'Mehmon', language: 'uz', refCode: uid().slice(0, 8), createdAt: Date.now() }
+  if (!db.welcomed) { db.credits += 50; db.welcomed = true } // demo: welcome credits so the slice can be tried
+  save()
+  return getMe()
+}
+export async function logout() { await wait(100); db.user = null; save() }
+export async function getMe() {
+  await wait(80)
+  if (!db.user) return null
+  return { ...db.user, balance: db.credits, activeMontages: db.montages.filter(isActive).length }
+}
+export async function updateMe(patch) { await wait(); Object.assign(needUser(), patch); save(); return getMe() }
+export async function deleteMe() { await wait(500); db = { user: null, credits: 0, montages: [], payments: [] }; save() }
+
+/* catalogue ------------------------------------------------------------- */
+export async function listTypes() { await wait(80); return TYPES }
+export async function listStyles(type) { await wait(120); return STYLES.filter((s) => !type || s.type === type) }
+export async function listPackages() { await wait(80); return PACKAGES }
+
+/* montages ---------------------------------------------------------------- */
+const LIMIT_ACTIVE = 3
+const isActive = (m) => ['uploading', 'transcribing', 'awaiting_approval', 'queued', 'rendering'].includes(m.status)
+
+export async function createMontage({ styleId, file }) {
+  await wait()
+  needUser()
+  const style = STYLES.find((s) => s.id === styleId)
+  if (!style) throw new ApiError('bad_style', 'Stil topilmadi')
+  if (db.montages.filter(isActive).length >= LIMIT_ACTIVE) {
+    throw new ApiError('limit', `Bir vaqtda ${LIMIT_ACTIVE} tagacha montaj. Birortasi tugashini kuting.`)
+  }
+  const m = {
+    id: uid(), styleId, styleName: style.name, type: style.type, cost: style.cost,
+    title: (file?.name ?? 'video').replace(/\.[^.]+$/, '').slice(0, 80),
+    status: 'uploading', progress: 0, createdAt: Date.now(), transcript: null, fixesLeft: 1,
+  }
+  db.montages.unshift(m); save()
+  return m
+}
+
+// Simulated upload (the real one is a presigned PUT to R2 with XHR progress).
+export async function uploadMontageFile(id, file, onProgress) {
+  for (let p = 0; p <= 100; p += 20) { onProgress?.(p); await wait(150) }
+  const m = find(id); m.status = 'transcribing'; m.updatedAt = Date.now(); save()
+  // fake "transcribe" job
+  setTimeout(() => {
+    const x = db.montages.find((y) => y.id === id)
+    if (x && x.status === 'transcribing') {
+      x.transcript = DEMO_TRANSCRIPT.map((s) => ({ ...s })); x.status = 'awaiting_approval'; save()
+    }
+  }, 2500)
+  return m
+}
+
+function find(id) {
+  needUser()
+  const m = db.montages.find((x) => x.id === id)
+  if (!m) throw new ApiError('not_found', 'Montaj topilmadi')
+  return m
+}
+export async function getMontage(id) { await wait(80); tick(find(id)); return structuredClone(find(id)) }
+export async function listMontages() { await wait(120); needUser(); db.montages.forEach(tick); return structuredClone(db.montages) }
+
+export async function saveTranscript(id, transcript) {
+  await wait(150)
+  const m = find(id)
+  if (m.status !== 'awaiting_approval') throw new ApiError('state', 'Matnni endi o\'zgartirib bo\'lmaydi')
+  m.transcript = transcript; save()
+  return structuredClone(m)
+}
+
+export async function approveMontage(id) {
+  await wait(300)
+  const m = find(id)
+  if (m.status !== 'awaiting_approval') return structuredClone(m) // double click: idempotent
+  if (db.credits < m.cost) throw new ApiError('no_credits', 'Kredit yetarli emas')
+  db.credits -= m.cost
+  Object.assign(m, { status: 'queued', approvedAt: Date.now(), charged: m.cost, queue: 2 })
+  save()
+  return structuredClone(m)
+}
+
+export async function cancelMontage(id) {
+  await wait()
+  const m = find(id)
+  if (!['uploading', 'transcribing', 'awaiting_approval'].includes(m.status)) throw new ApiError('state', 'Montaj boshlangan, bekor qilib bo\'lmaydi')
+  m.status = 'cancelled'; save()
+}
+
+export async function requestFix(id, instructions) {
+  await wait()
+  const m = find(id)
+  if (m.status !== 'done') throw new ApiError('state', 'Faqat tayyor videoni tuzatish mumkin')
+  const free = m.fixesLeft > 0
+  if (!free && db.credits < 10) throw new ApiError('no_credits', 'Tuzatish uchun 10 kredit kerak')
+  if (free) m.fixesLeft -= 1; else db.credits -= 10
+  const fix = { ...structuredClone(m), id: uid(), fixOf: m.id, title: `${m.title} (tuzatish)`, instructions,
+    status: 'queued', approvedAt: Date.now(), createdAt: Date.now(), queue: 0, charged: free ? 0 : 10, fixesLeft: 0 }
+  db.montages.unshift(fix); save()
+  return fix
+}
+
+// Fake render timeline: queued 3s -> rendering 0..100% over 10s -> done (or failed for titles containing "xato").
+function tick(m) {
+  if (!m.approvedAt || !['queued', 'rendering'].includes(m.status)) return
+  const t = (Date.now() - m.approvedAt) / 1000
+  if (t < 3) { m.status = 'queued'; m.queue = t < 1.5 ? 2 : 1 }
+  else if (t < 13) {
+    m.status = 'rendering'; m.progress = Math.round(((t - 3) / 10) * 100)
+    m.stage = m.progress < 35 ? 'Pauzalar kesilmoqda' : m.progress < 75 ? 'Subtitr qo\'yilmoqda' : 'Musiqa qo\'shilmoqda'
+  } else if (/xato/i.test(m.title)) {
+    m.status = 'failed'; db.credits += m.charged ?? 0; m.refunded = m.charged; m.charged = 0
+  } else {
+    m.status = 'done'; m.progress = 100; m.finishedAt = Date.now(); m.expiresAt = Date.now() + 7 * 864e5
+  }
+  save()
+}
+
+/* billing ----------------------------------------------------------------- */
+export async function createPayment({ packageSlug, provider }) {
+  await wait(400)
+  needUser()
+  const pkg = PACKAGES.find((p) => p.slug === packageSlug)
+  if (!pkg) throw new ApiError('bad_package', 'Paket topilmadi')
+  const p = { id: uid(), packageSlug, provider, amount: pkg.price, status: 'pending', createdAt: Date.now() }
+  db.payments.unshift(p); save()
+  // fake provider: instantly paid. Real: redirect to Click/Payme, webhook credits the lot.
+  return { payment: p, payUrl: `#fake-pay/${p.id}` }
+}
+export async function confirmFakePayment(paymentId) {
+  await wait(600)
+  const p = db.payments.find((x) => x.id === paymentId)
+  if (!p) throw new ApiError('not_found', 'To\'lov topilmadi')
+  if (p.status !== 'paid') { // idempotent, like the real webhook
+    p.status = 'paid'
+    db.credits += PACKAGES.find((x) => x.slug === p.packageSlug).credits
+    save()
+  }
+  return p
+}
+export async function listPayments() { await wait(80); needUser(); return structuredClone(db.payments) }
+
+/* demo helper -------------------------------------------------------------- */
+export function _resetFake() { db = { user: null, credits: 0, montages: [], payments: [] }; save() }

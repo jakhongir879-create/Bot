@@ -1,0 +1,18 @@
+// Stub for screens planned in later milestones (S09–S14, S17).
+import { useNavigate } from 'react-router'
+import { Hourglass } from 'lucide-react'
+import { EmptyState, Button } from '../ui/index.jsx'
+
+export default function ComingSoon({ title, text }) {
+  const nav = useNavigate()
+  return <EmptyState icon={Hourglass} title={title} text={text ?? 'Bu bo\'lim ustida ishlayapmiz.'} action={<Button variant="secondary" onClick={() => nav('/app')}>Yangi montaj</Button>} />
+}
+
+export function NotFound() {
+  const nav = useNavigate()
+  return (
+    <main className="grid min-h-screen place-items-center px-4">
+      <EmptyState title="Sahifa topilmadi" text="Havola noto'g'ri yoki sahifa ko'chirilgan." action={<Button onClick={() => nav('/')}>Bosh sahifa</Button>} />
+    </main>
+  )
+}
