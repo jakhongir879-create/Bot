@@ -9,6 +9,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY src ./src
 COPY migrations ./migrations
+COPY assets ./assets
 ENV NODE_ENV=production
 USER node
 EXPOSE 8080

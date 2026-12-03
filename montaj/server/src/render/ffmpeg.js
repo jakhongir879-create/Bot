@@ -1,6 +1,9 @@
 // FFmpeg render pipeline (MVP for the styles sof, sarlavha, dars).
 import { spawn } from 'node:child_process'
 import { writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { forScript } from '../services/translit.js'
 
 export function run(bin, args, { onLine } = {}) {
@@ -26,9 +29,16 @@ export async function probe(file) {
 
 export const SIZE = { '9:16': [1080, 1920], '16:9': [1920, 1080] }
 
-// Voice clean-up before loudness: cut rumble (wind, AC, handling noise) below 80 Hz, then FFT denoise that
-// tracks the noise floor (tn=1) and removes ~12 dB of steady background hiss/hum. Gentle on purpose: speech first.
-export const VOICE_CLEAN = 'highpass=f=80,afftdn=nr=12:nf=-35:tn=1'
+// Voice clean-up before loudness:
+//  1. highpass 80 Hz: rumble (wind, AC, handling noise)
+//  2. arnndn (RNNoise, a small speech-trained neural net): babble, cafe noise, street, fans
+//  3. afftdn: a light pass on the remaining steady hiss
+// Without the RNNoise model file only 1 and 3 run (much weaker on cafe/street noise).
+const RNN_MODEL = process.env.RNNOISE_MODEL || path.join(path.dirname(fileURLToPath(import.meta.url)), '../../assets/rnnoise/sh.rnnn')
+export const HAS_RNNOISE = existsSync(RNN_MODEL)
+export const VOICE_CLEAN = HAS_RNNOISE
+  ? `highpass=f=80,arnndn=m='${RNN_MODEL.replace(/'/g, '')}',afftdn=nr=10:nf=-40:tn=1`
+  : 'highpass=f=80,afftdn=nr=12:nf=-35:tn=1'
 
 /** Parts (video or voice) -> one normalised source: target size, 30 fps, 48 kHz stereo. */
 export async function normalize(parts, out, aspect) {
