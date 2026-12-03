@@ -105,19 +105,37 @@ const assTime = (ms) => {
 const esc = (s) => s.replace(/[{}\\]/g, '').replace(/\n/g, ' ')
 const HIGHLIGHT = '&H003BD4FF' // warm yellow (ASS is &HAABBGGRR)
 
-export function buildAss({ segments, ranges, aspect, size, captions = true, hook = null, script = 'latin' }) {
-  const tx = (t) => esc(forScript(t, script))
+/** Caption looks the user can pick (colours are ASS &HAABBGGRR). */
+export const CAPTION_LOOKS = {
+  klassik: { text: '&H00FFFFFF', hi: HIGHLIGHT, outline: '&H00000000', back: '&H64000000', border: 1, outlineK: 1 / 11 },
+  sariq: { text: '&H003BD4FF', hi: '&H00FFFFFF', outline: '&H00000000', back: '&H64000000', border: 1, outlineK: 1 / 11 },
+  blok: { text: '&H00FFFFFF', hi: HIGHLIGHT, outline: '&H50000000', back: '&H50000000', border: 3, outlineK: 1 / 5 },
+  yashil: { text: '&H00FFFFFF', hi: '&H005EC522', outline: '&H00000000', back: '&H64000000', border: 1, outlineK: 1 / 8 },
+  kuchli: { text: '&H00FFFFFF', hi: HIGHLIGHT, outline: '&H00000000', back: '&H00000000', border: 1, outlineK: 1 / 7, upper: true, scale: 1.15 },
+}
+export const CAPTION_POS = ['past', 'orta', 'tepa']
+export const CAPTION_SIZE = { s: 0.85, m: 1, l: 1.2 }
+export const DEFAULT_CAPTION = { look: 'klassik', pos: 'past', size: 'm' }
+
+export function buildAss({ segments, ranges, aspect, size, captions = true, hook = null, script = 'latin', caption = DEFAULT_CAPTION }) {
+  const look = CAPTION_LOOKS[caption?.look] ?? CAPTION_LOOKS.klassik
+  const pos = CAPTION_POS.includes(caption?.pos) ? caption.pos : 'past'
+  const k = (CAPTION_SIZE[caption?.size] ?? 1) * (look.scale ?? 1)
+  const base = (t) => esc(forScript(t, script))
+  const tx = (t) => (look.upper ? base(t).toLocaleUpperCase('uz') : base(t))
   const [W, H] = size ?? SIZE[aspect]
   const tall = H > W
   // caption size and position scale with the frame (1080×1920 → 68 px, 420 px above the bottom for the platform UI)
-  const capSize = Math.round(tall ? W * 0.063 : H * 0.05), capMargin = Math.round(tall ? H * 0.22 : H * 0.083)
+  const capSize = Math.round((tall ? W * 0.063 : H * 0.05) * k)
+  const capMargin = pos === 'tepa' ? Math.round(H * (tall ? 0.14 : 0.08)) : pos === 'orta' ? 0 : Math.round(tall ? H * 0.22 : H * 0.083)
+  const align = pos === 'tepa' ? 8 : pos === 'orta' ? 5 : 2
   const hookSize = Math.round(tall ? W * 0.085 : H * 0.067), hookMargin = Math.round(tall ? H * 0.135 : H * 0.11)
   const lines = [
     '[Script Info]', 'ScriptType: v4.00+', `PlayResX: ${W}`, `PlayResY: ${H}`, 'WrapStyle: 0', 'ScaledBorderAndShadow: yes', '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
     // bottom captions above the platform UI safe zone (380 px)
-    `Style: Cap,Inter,${capSize},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,${Math.max(2, Math.round(capSize / 11))},0,2,80,80,${capMargin},1`,
+    `Style: Cap,Inter,${capSize},${look.text},${look.text},${look.outline},${look.back},-1,0,0,0,100,100,0,0,${look.border},${Math.max(2, Math.round(capSize * look.outlineK))},0,${align},80,80,${capMargin},1`,
     `Style: Hook,Inter,${hookSize},&H00FFFFFF,&H00FFFFFF,&H00141210,&HC8141210,-1,0,0,0,100,100,0,0,3,24,0,8,90,90,${hookMargin},1`,
     '', '[Events]', 'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
   ]
@@ -139,7 +157,7 @@ export function buildAss({ segments, ranges, aspect, size, captions = true, hook
           const next = j < chunk.length - 1 ? chunk[j + 1] : words[i + 3]
           // hold the caption until the next word if it follows within 400 ms: no blank flashes between chunks
           const end = next && next.os - (w.oe ?? w.os) < 400 ? next.os : (w.oe ?? w.os + 300)
-          const txt = chunk.map((x, k) => (k === j ? `{\\c${HIGHLIGHT}}${tx(x.w)}{\\c&H00FFFFFF}` : tx(x.w))).join(' ')
+          const txt = chunk.map((x, k) => (k === j ? `{\\c${look.hi}}${tx(x.w)}{\\c${look.text}}` : tx(x.w))).join(' ')
           lines.push(`Dialogue: 0,${assTime(w.os)},${assTime(Math.max(end, w.os + 80))},Cap,,0,0,0,,${txt}`)
         })
       }
@@ -150,7 +168,7 @@ export function buildAss({ segments, ranges, aspect, size, captions = true, hook
 }
 
 /** Cuts + captions + loudness. onProgress(0..100). */
-export async function renderStyle({ src, segments, style, aspect, out, workdir, musicPath, onProgress, script = 'latin' }) {
+export async function renderStyle({ src, segments, style, aspect, out, workdir, musicPath, onProgress, script = 'latin', caption }) {
   const info = await probe(src)
   // "cuts: false" (subtitles only): keep the whole video
   const ranges = style.config?.cuts === false ? [[0, info.durationMs]] : keepRanges(segments, info.durationMs, 60)
@@ -161,7 +179,7 @@ export async function renderStyle({ src, segments, style, aspect, out, workdir, 
   const firstSpoken = segments.find((s) => !s.cut)?.text ?? ''
   const hook = style.slug === 'sarlavha' ? firstSpoken.split(/\s+/).slice(0, 7).join(' ') : null
   const assPath = `${workdir}/captions.ass`
-  await writeFile(assPath, buildAss({ segments, ranges, aspect, size, captions, hook, script }))
+  await writeFile(assPath, buildAss({ segments, ranges, aspect, size, captions, hook, script, caption }))
 
   const f = []
   ranges.forEach(([a, b], i) => {

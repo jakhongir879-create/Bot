@@ -9,6 +9,7 @@ import { TranscriptEditor, ProgressCard, Button, EmptyState, Toast } from '../..
 import { PageHeader } from '../../layout/PageHeader.jsx'
 import * as RadioGroup from '@radix-ui/react-radio-group'
 import { forScript } from '../../lib/translit.js'
+import { CaptionPicker } from './CaptionPicker.jsx'
 import { useT, errText, rich } from '../../i18n/index.jsx'
 
 const toSec = (t) => t.split(':').reduce((a, b) => a * 60 + Number(b), 0)
@@ -96,6 +97,14 @@ export default function Montage() {
             </div>
             {m.script === 'cyrillic' && (draft ?? m.transcript ?? []).find((s) => !s.cut) && (
               <p className="mt-2 text-sm text-text-muted">{rich(t('Videoda shunday chiqadi: {sample}. Matnni lotinda tahrirlayvering.'), { sample: <span lang="uz-Cyrl" className="font-semibold text-text">«{forScript((draft ?? m.transcript ?? []).find((s) => !s.cut).text, 'cyrillic')}»</span> })}</p>
+            )}
+            {m.styleSlug !== 'dars' && (
+              <CaptionPicker value={m.caption}
+                sample={forScript((draft ?? m.transcript ?? []).find((s) => !s.cut)?.text ?? '', m.script ?? 'latin') || undefined}
+                onChange={(caption) => {
+                  qc.setQueryData(qk.montage(id), { ...m, caption })
+                  api.setMontageOptions(id, { caption }).catch((e) => setMsg({ kind: 'error', text: errText(t, e) }))
+                }} />
             )}
           </fieldset>
         )}

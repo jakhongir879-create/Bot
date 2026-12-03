@@ -31,3 +31,18 @@ test('captions: no blank gap between word chunks of one segment', async () => {
   const t = (x) => { const [h, m, s] = x.split(':'); return Number(h) * 3600 + Number(m) * 60 + Number(s) }
   for (let i = 1; i < ev.length; i++) assert.ok(t(ev[i].split(',')[1]) - t(ev[i - 1].split(',')[2]) <= 0.001, ev[i])
 })
+
+test('caption look, position and size change the ASS style', async () => {
+  const { buildAss, keepRanges } = await import('../src/render/ffmpeg.js')
+  const segs = [{ time: '0:00', start_ms: 0, end_ms: 2000, text: 'salom dunyo', words: [{ w: 'salom', s: 0, e: 900 }, { w: 'dunyo', s: 1000, e: 1900 }] }]
+  const style = (cap) => buildAss({ segments: segs, ranges: keepRanges(segs, 2000), aspect: '9:16', caption: cap }).split('\n').find((l) => l.startsWith('Style: Cap')).split(',')
+  const def = style(undefined)
+  assert.equal(def[18], '2') // bottom
+  const top = style({ look: 'blok', pos: 'tepa', size: 'l' })
+  assert.equal(top[18], '8'); assert.equal(top[15], '3') // top, boxed
+  assert.ok(Number(top[2]) > Number(def[2])) // bigger
+  assert.equal(style({ look: 'klassik', pos: 'orta', size: 'm' })[18], '5')
+  const loud = buildAss({ segments: segs, ranges: keepRanges(segs, 2000), aspect: '9:16', caption: { look: 'kuchli', pos: 'past', size: 'm' } })
+  assert.match(loud, /SALOM/)
+  assert.ok(!/SALOM/.test(buildAss({ segments: segs, ranges: keepRanges(segs, 2000), aspect: '9:16' })))
+})

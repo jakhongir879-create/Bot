@@ -82,7 +82,7 @@ export async function renderJob({ montageId }) {
     const stage = (p) => (p < 35 ? 'Pauzalar kesilmoqda' : p < 75 ? 'Subtitr qo\'yilmoqda' : 'Ovoz va musiqa')
     const { durationMs } = await renderStyle({
       src, out, workdir: dir, aspect: m.aspect, segments: m.transcript ?? [],
-      style: { slug: m.style_slug, config: m.style_config }, musicPath: process.env.MUSIC_FILE || null, script: m.edit_plan?.script ?? 'latin',
+      style: { slug: m.style_slug, config: m.style_config }, musicPath: process.env.MUSIC_FILE || null, script: m.edit_plan?.script ?? 'latin', caption: m.edit_plan?.caption,
       onProgress: (p) => setPlan(montageId, { progress: p, stage: stage(p) }).catch(() => {}),
     })
     const outKey = `u/${m.user_id}/m/${montageId}/montaj.mp4`
