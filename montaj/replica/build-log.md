@@ -19,3 +19,10 @@ Web app: `web/` (React 19 + Vite + Tailwind v4 + React Router 7 + TanStack Query
 | S17 Referrals | 2026-12-03 | stub | whole referral programme | — |
 | S18 Profile | 2026-12-03 | partial | language switch has no translations yet | — |
 | S19 Telegram bot | — | not started | the bot flow (part of /replica-backend) | — |
+
+## Backend (2026-12-03)
+
+| part | status | missing | harder than expected |
+| --- | --- | --- | --- |
+| server: auth, credits, montages, payments, jobs, bot, ffmpeg render | done (22 tests + full browser run: upload → transcribe → approve → render → play → .srt in ~8 s) | real STT run, Payme/Click sandbox runs, live bot check | captions blinked off for 60 ms between word groups (fixed, test added); bot keyboard ended with an empty row (fixed) |
+| web: real data layer | done | Login Widget is untested (needs a real bot + domain) | Telegram WebView may block cookies, so sign-in also returns a Bearer token |

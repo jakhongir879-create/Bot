@@ -1,42 +1,42 @@
 feature,area,priority,original,clone,notes
-Kirish: Telegram orqali (bot / Mini App),auth,must,yes,partial,asosiy kanal; bitta hisob hamma qurilmada | S02 UI; UI done; fake data layer until /replica-backend
+Kirish: Telegram orqali (bot / Mini App),auth,must,yes,yes,"asosiy kanal; bitta hisob hamma qurilmada | server: Mini App initData + Login Widget HMAC checks, bot /start; tested"
 Kirish: telefon raqam + SMS kod,auth,should,yes,no,SMS provayder kerak (Eskiz/PlayMobile)
 Kirish: Apple / Google,auth,could,yes,no,mobil ilovalar bilan birga
-Bitta hisob va balans hamma platformada,auth,must,yes,partial,Telegram user_id asosiy kalit | web only so far
+Bitta hisob va balans hamma platformada,auth,must,yes,yes,"Telegram user_id asosiy kalit | users.telegram_id is the account for bot, Mini App and web"
 Montaj turini tanlash (Reels / YouTube / Blog / Podkast / Subtitr),montaj,must,yes,partial,"S03 done; Reels+YouTube active, rest 'coming soon'"
 Stil tanlash (har stilning narxi va namunasi bilan),montaj,must,yes,partial,stillar o'zimizniki bo'ladi; ularniki emas | S04 done with 3 own styles; sample videos not rendered yet
-Video yuklash (MP4/MOV 3 daqiqagacha),upload,must,yes,partial,Telegram bot fayl limiti 20 MB (Bot API) — katta fayl uchun veb yuklash yoki local Bot API server | S05: type/size/length checks on device; real R2 upload in backend
-Ovozli xabardan montaj (yuzsiz stillar),upload,should,yes,no,
-Bir nechta qism (hook + asosiy + CTA) ni ketma-ket ulash,upload,should,yes,no,
-O'zbek nutqini matnga aylantirish (STT),ai,must,yes,no,eng qiyin qism: o'zbek STT sifati
-Matnni ko'rib chiqish va tuzatish (tasdiqlash bosqichi),montaj,must,yes,partial,quvvat faqat tasdiqdan keyin yechiladi | S06 edit/restore/autosave; UI done; fake data layer until /replica-backend
-Pauza va takrorlarni avtomatik kesish,ai,must,yes,no,so'z vaqtlari (word timestamps) asosida
-Subtitr qo'yish (so'zma-so'z vaqtida),render,must,yes,no,
-Hook sarlavhani katta matn qilib chiqarish,render,should,yes,no,
+Video yuklash (MP4/MOV 3 daqiqagacha),upload,must,yes,yes,"Telegram bot fayl limiti 20 MB (Bot API) — katta fayl uchun veb yuklash yoki local Bot API server | presigned R2 PUT (local driver in dev); server re-checks size, type and length with ffprobe"
+Ovozli xabardan montaj (yuzsiz stillar),upload,should,yes,partial,API + bot accept voice for voice styles (Dars); web upload is video-only
+Bir nechta qism (hook + asosiy + CTA) ni ketma-ket ulash,upload,should,yes,partial,API takes up to 3 parts and the worker joins them; no UI yet
+O'zbek nutqini matnga aylantirish (STT),ai,must,yes,partial,eng qiyin qism: o'zbek STT sifati | ElevenLabs Scribe driver written; NOT yet run with a real key; fake STT in dev/tests
+Matnni ko'rib chiqish va tuzatish (tasdiqlash bosqichi),montaj,must,yes,yes,quvvat faqat tasdiqdan keyin yechiladi | S06 + PATCH /transcript; frozen after approval; edited text goes into captions and .srt
+Pauza va takrorlarni avtomatik kesish,ai,must,yes,yes,"so'z vaqtlari (word timestamps) asosida | segmenter: pauses, fillers (ee, mm...), stutters; unit-tested; ffmpeg trim/concat"
+Subtitr qo'yish (so'zma-so'z vaqtida),render,must,yes,yes,"ASS captions, active word highlighted, safe zone; no blank gaps (test)"
+Hook sarlavhani katta matn qilib chiqarish,render,should,yes,yes,style Sarlavha: first words as a 3 s headline
 Motion grafika / kartalar / B-roll stilga qarab,render,should,yes,no,
-Fon musiqasi (litsenziyali kutubxona),render,must,yes,no,o'z kutubxonamiz yoki ochiq litsenziyali
+Fon musiqasi (litsenziyali kutubxona),render,must,yes,partial,o'z kutubxonamiz yoki ochiq litsenziyali | one MUSIC_FILE mixed at -24 dB; no library or per-style mood yet
 Stok B-roll (Pexels/Pixabay API),render,should,yes,no,rasmiy API orqali
 AI B-roll (matndan rasm/klip generatsiya),ai,could,yes,no,qimmat; tashqi API
-Suv belgisisiz tayyor video,render,must,yes,no,
-Tayyor videoni Telegramda yuborish + tayyor bo'lganda xabar,notifications,must,yes,no,
-Navbat (queue) va paketga qarab ustuvorlik,backend,must,yes,partial,render ish navbati | S07 shows queue position; real queue in backend
-Cheklovlar: 3 ta parallel montaj; 24 soatda 20 video,backend,should,yes,partial,3-active limit in fake API; 24h limit in backend
-Har reelsga 1 bepul tuzatish,montaj,should,yes,partial,"S08 fix request, 1 free then 10 credits; UI done; fake data layer until /replica-backend"
+Suv belgisisiz tayyor video,render,must,yes,yes,
+Tayyor videoni Telegramda yuborish + tayyor bo'lganda xabar,notifications,must,yes,partial,"notify job sends text/video; tested only with an intercepted API, not a live bot"
+Navbat (queue) va paketga qarab ustuvorlik,backend,must,yes,yes,render ish navbati | pg-boss priority from the user's best active package; queue position on S07
+Cheklovlar: 3 ta parallel montaj; 24 soatda 20 video,backend,should,yes,yes,3-active limit in fake API; 24h limit in backend | race-free per user (advisory lock); tested
+Har reelsga 1 bepul tuzatish,montaj,should,yes,partial,"1 free then 10 credits; re-renders, but the written instructions are not applied yet (needs an LLM edit step)"
 Studio: tayyor videoda matn/rang/shrift/musiqani o'zgartirish,editor,should,yes,no,
 Subtitr muharriri (20+ uslub; matn/shrift/rang/joy),editor,should,yes,no,
 Editor: kesish / maska / snapping / matn,editor,could,yes,no,katta ish — keyinroq
-.srt yuklab olish,editor,should,yes,yes,oson | S08 generates .srt from the approved transcript
+.srt yuklab olish,editor,should,yes,yes,oson | server-generated from the approved text
 Podkastdan lavhalarni avtomatik topish va 9:16 kesish,ai,should,yes,no,LLM bilan lavha tanlash + yuzni kadrlash
 Matndan AI video,ai,could,yes,no,
 AI chat (referens video uslubini o'rganish),ai,could,yes,no,juda murakkab — keyinroq
-Quvvat (kredit) balansi,billing,must,yes,partial,header badge + S15; UI done; fake data layer until /replica-backend
-Quvvat paketlari (30 kun amal qiladi),billing,must,yes,partial,narxlar o'zimizniki | S15 UI; expiry in backend
+Quvvat (kredit) balansi,billing,must,yes,yes,header badge + S15; UI done; fake data layer until /replica-backend | expiring lots + ledger; tested
+Quvvat paketlari (30 kun amal qiladi),billing,must,yes,yes,narxlar o'zimizniki | expire-credits cron; soonest-expiring lot used first; tested
 Sinov montaji arzon narxda (har hisob/karta uchun 1 marta),billing,should,yes,no,
-To'lov: Click / Payme / Uzum (yoki agregator),billing,must,yes,partial,merchant shartnoma kerak | S15 provider picker; fake instant payment
-Montaj chiqmasa quvvat avtomatik qaytishi,billing,must,yes,partial,fake API refunds on failure; S07 failed state
-Taklif (referal) dasturi 5/10/15%,growth,could,yes,no,
-Montajlar tarixi (7 kun saqlanadi),library,must,yes,partial,S16 done; expiry shown on S08
-Hisobni o'chirish,auth,must,yes,partial,App Store talabi | S18 with confirm; UI done; fake data layer until /replica-backend
+To'lov: Click / Payme / Uzum (yoki agregator),billing,must,yes,partial,merchant shartnoma kerak | Payme JSON-RPC + Click prepare/complete written and tested with simulated calls; needs the providers' sandbox before launch; Uzum not done
+Montaj chiqmasa quvvat avtomatik qaytishi,billing,must,yes,yes,fake API refunds on failure; S07 failed state | refund once on render give-up / timeout; tested
+Taklif (referal) dasturi 5/10/15%,growth,could,yes,partial,ref link records who invited whom; no earnings/payouts yet
+Montajlar tarixi (7 kun saqlanadi),library,must,yes,yes,S16 done; expiry shown on S08 | cleanup-files cron deletes files after 7 days
+Hisobni o'chirish,auth,must,yes,yes,"App Store talabi | files + data deleted, payments anonymised; tested"
 Kompyuter ilovasi (Mac/Windows),platform,could,yes,no,veb ilova yetarli bo'lishi mumkin
 iOS / Android ilovalar,platform,could,yes,no,2-bosqich
 Premiere Pro paneli (subtitr),platform,could,yes,skip,alohida mahsulot — doiradan tashqarida
