@@ -238,18 +238,19 @@ export function ProgressCard({ title, status, progress = 0, stage, queue, live =
 }
 
 /* PricingCard ------------------------------------------------------------------ */
-export function PricingCard({ name, credits, price, perReels, perks = [], badge, highlighted, onBuy, loading }) {
+export function PricingCard({ name, who, credits, price, perReels, validDays = 90, perks = [], badge, highlighted, onBuy, loading, cta = 'Sotib olish' }) {
   return (
     <div className={cx('relative flex flex-col rounded-lg bg-bg p-5 shadow-card', highlighted ? 'border-2 border-accent' : 'border border-border')}>
       {badge && <span className="absolute -top-3 left-5 rounded-pill bg-accent px-2.5 py-0.5 text-xs font-semibold text-on-accent">{badge}</span>}
       <h3 className="text-lg font-bold">{name}</h3>
-      <p className="mt-1 flex items-center gap-2 text-sm text-text-muted"><CreditBadge value={credits} /> 30 kun amal qiladi</p>
+      {who && <p className="mt-0.5 text-sm text-text-muted">{who}</p>}
+      <p className="mt-2 flex items-center gap-2 text-sm text-text-muted"><CreditBadge value={credits} /> {validDays} kun amal qiladi</p>
       <p className="mt-4 font-display text-xl font-extrabold">{price} <span className="text-base font-semibold text-text-muted">so'm</span></p>
       <p className="text-sm text-text-muted">≈ {perReels} so'm / reels</p>
       <ul className="mt-4 flex-1 space-y-1.5 text-sm">
         {perks.map((p) => <li key={p} className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />{p}</li>)}
       </ul>
-      <Button className="mt-5" variant={highlighted ? 'primary' : 'secondary'} loading={loading} onClick={onBuy}>Sotib olish</Button>
+      <Button className="mt-5" variant={highlighted ? 'primary' : 'secondary'} loading={loading} onClick={onBuy}>{cta}</Button>
     </div>
   )
 }

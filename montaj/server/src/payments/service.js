@@ -1,5 +1,5 @@
 import { q, one, tx } from '../db.js'
-import { bad, notFound } from '../errors.js'
+import { bad, notFound, conflict } from '../errors.js'
 import { config } from '../config.js'
 import * as credits from '../services/credits.js'
 
@@ -10,6 +10,9 @@ export async function listPackages() {
 export async function createPayment(userId, { packageSlug, provider }) {
   const pkg = await one(`select * from packages where slug=$1 and is_active`, [packageSlug])
   if (!pkg) throw bad('bad_package', 'Paket topilmadi')
+  if (pkg.kind === 'trial' && (await one('select 1 from trial_uses where user_id=$1', [userId]))) {
+    throw conflict('trial_used', 'Sinov montaji har hisobga bir marta beriladi')
+  }
   const p = await one(`insert into payments (user_id, package_id, provider, amount_tiyin) values ($1,$2,$3,$4) returning *`,
     [userId, pkg.id, provider, pkg.price_tiyin])
   return { payment: p, payUrl: payUrl(p) }
@@ -37,8 +40,10 @@ export async function markPaid(c, paymentId, { providerTxnId, raw } = {}) {
   if (p.status === 'paid') return false
   await c.query(`update payments set status='paid', paid_at=now(), provider_txn_id=coalesce($2, provider_txn_id), raw = raw || $3 where id=$1`,
     [paymentId, providerTxnId ?? null, raw ?? {}])
-  await credits.grant(c, { userId: p.user_id, kind: p.kind, source: 'purchase', paymentId, amount: p.credits,
-    validDays: p.valid_days, priority: p.queue_priority, note: `package ${p.package_id}` })
+  const trial = p.kind === 'trial'
+  if (trial) await c.query('insert into trial_uses (user_id, payment_id) values ($1,$2) on conflict (user_id) do nothing', [p.user_id, paymentId])
+  await credits.grant(c, { userId: p.user_id, kind: p.kind === 'subtitle' ? 'subtitle' : 'montage', source: trial ? 'trial' : 'purchase',
+    paymentId, amount: p.credits, validDays: p.valid_days, priority: p.queue_priority, note: `package ${p.package_id}` })
   return true
 }
 

@@ -1,7 +1,7 @@
 // Data layer. FAKE implementation with the same signatures as the real API in
 // replica/architecture.md. /replica-backend swaps the bodies for fetch() calls;
 // no screen imports anything but these functions.
-import { TYPES, STYLES, PACKAGES, DEMO_TRANSCRIPT } from './seed.js'
+import { TYPES, STYLES, PACKAGES, TRIAL, DEMO_TRANSCRIPT } from './seed.js'
 
 const KEY = 'montaj.fake.v1'
 const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms))
@@ -31,7 +31,6 @@ function needUser() {
 export async function loginWithTelegram() {
   await wait(400)
   db.user ??= { id: uid(), firstName: 'Mehmon', language: 'uz', refCode: uid().slice(0, 8), createdAt: Date.now() }
-  if (!db.welcomed) { db.credits += 50; db.welcomed = true } // demo: welcome credits so the slice can be tried
   save()
   return getMe()
 }
@@ -39,7 +38,7 @@ export async function logout() { await wait(100); db.user = null; save() }
 export async function getMe() {
   await wait(80)
   if (!db.user) return null
-  return { ...db.user, balance: db.credits, activeMontages: db.montages.filter(isActive).length }
+  return { ...db.user, balance: db.credits, trialAvailable: !db.trialUsed, activeMontages: db.montages.filter(isActive).length }
 }
 export async function updateMe(patch) { await wait(); Object.assign(needUser(), patch); save(); return getMe() }
 export async function deleteMe() { await wait(500); db = { user: null, credits: 0, montages: [], payments: [] }; save() }
@@ -153,8 +152,9 @@ export async function completeTestPayment(id) { return confirmFakePayment(id) }
 export async function createPayment({ packageSlug, provider }) {
   await wait(400)
   needUser()
-  const pkg = PACKAGES.find((p) => p.slug === packageSlug)
+  const pkg = packageSlug === TRIAL.slug ? TRIAL : PACKAGES.find((p) => p.slug === packageSlug)
   if (!pkg) throw new ApiError('bad_package', 'Paket topilmadi')
+  if (pkg === TRIAL && db.trialUsed) throw new ApiError('trial_used', 'Sinov montaji har hisobga bir marta beriladi')
   const p = { id: uid(), packageSlug, provider, amount: pkg.price, status: 'pending', createdAt: Date.now() }
   db.payments.unshift(p); save()
   // fake provider: instantly paid. Real: redirect to Click/Payme, webhook credits the lot.
@@ -166,7 +166,9 @@ export async function confirmFakePayment(paymentId) {
   if (!p) throw new ApiError('not_found', 'To\'lov topilmadi')
   if (p.status !== 'paid') { // idempotent, like the real webhook
     p.status = 'paid'
-    db.credits += PACKAGES.find((x) => x.slug === p.packageSlug).credits
+    const pk = p.packageSlug === TRIAL.slug ? TRIAL : PACKAGES.find((x) => x.slug === p.packageSlug)
+    if (pk === TRIAL) db.trialUsed = true
+    db.credits += pk.credits
     save()
   }
   return p

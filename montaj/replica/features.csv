@@ -30,8 +30,8 @@ Podkastdan lavhalarni avtomatik topish va 9:16 kesish,ai,should,yes,no,LLM bilan
 Matndan AI video,ai,could,yes,no,
 AI chat (referens video uslubini o'rganish),ai,could,yes,no,juda murakkab — keyinroq
 Quvvat (kredit) balansi,billing,must,yes,yes,header badge + S15; UI done; fake data layer until /replica-backend | expiring lots + ledger; tested
-Quvvat paketlari (30 kun amal qiladi),billing,must,yes,yes,narxlar o'zimizniki | expire-credits cron; soonest-expiring lot used first; tested
-Sinov montaji arzon narxda (har hisob/karta uchun 1 marta),billing,should,yes,no,
+Quvvat paketlari (30 kun amal qiladi),billing,must,yes,yes,"narxlar o'zimizniki | expire-credits cron; soonest-expiring lot used first; tested | launch: Bloger/Biznes/Agentlik, 90 days"
+Sinov montaji arzon narxda (har hisob/karta uchun 1 marta),billing,should,yes,yes,"5 000 so'm, 45⚡, once per account (tested); per-card limit depends on Payme/Click"
 To'lov: Click / Payme / Uzum (yoki agregator),billing,must,yes,partial,merchant shartnoma kerak | Payme JSON-RPC + Click prepare/complete written and tested with simulated calls; needs the providers' sandbox before launch; Uzum not done
 Montaj chiqmasa quvvat avtomatik qaytishi,billing,must,yes,yes,fake API refunds on failure; S07 failed state | refund once on render give-up / timeout; tested
 Taklif (referal) dasturi 5/10/15%,growth,could,yes,partial,ref link records who invited whom; no earnings/payouts yet
@@ -45,7 +45,7 @@ SEO sahifalar: sohalar / hooklar / blog,marketing,could,yes,no,kontent o'zimiz y
 Montiy stillari dizayni va shriftlar to'plami,content,skip,yes,skip,ofertaning 7.4-bandi: ularniki; o'z stillarimizni yaratamiz
 Montiy musiqa kutubxonasi,content,skip,yes,skip,uchinchi shaxs litsenziyasi (7.3); o'zimiz litsenziya olamiz
 Montiy foydalanuvchilari va ambassadorlari,content,skip,yes,skip,tarmoq va hamkorlar ko'chirilmaydi
-Hech qachon kutilmagan to'lov: obunasiz; ishlatilmagan kredit 14 kun ichida qaytariladi; 90 kun amal qiladi,billing,must,no,partial,fixes.md #1: no subscription/auto-renew and price-before-charge done; refund window + 90 days to decide in /replica-launch
+Hech qachon kutilmagan to'lov: obunasiz; ishlatilmagan kredit 14 kun ichida qaytariladi; 90 kun amal qiladi,billing,must,no,partial,"no subscription, price before charge, 90-day credits: done | refund of unused credits: owner decision (launch/pricing.md)"
 "Tayyor faylni tekshirish (video+ovoz, uzunlik) va qora ekran chiqmasligi",render,must,no,no,fixes.md #3: 58 reviews about lost/broken exports
 Subtitr lotin yoki kirill o'zbekchada (tanlov); ruscha so'zlar saqlanadi,ai,should,no,no,fixes.md #4: language theme 44 reviews; Uzbek/Russian asked for
 Montaj jarayonida taxminiy tugash vaqti (ETA),montaj,could,no,no,fixes.md #6: slow processing 18 reviews

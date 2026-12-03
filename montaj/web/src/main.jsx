@@ -7,6 +7,7 @@ import Landing from './pages/Landing.jsx'
 import SignIn from './pages/SignIn.jsx'
 import DesignPage from './pages/DesignPage.jsx'
 import ComingSoon, { NotFound } from './pages/ComingSoon.jsx'
+import { Offer, Privacy } from './pages/Legal.jsx'
 import AppLayout from './layout/AppLayout.jsx'
 import NewMontage from './pages/app/NewMontage.jsx'
 import PickStyle from './pages/app/PickStyle.jsx'
@@ -24,6 +25,8 @@ const router = createBrowserRouter([
   { path: '/', element: <Landing /> },                                  // S01
   { path: '/kirish', element: <SignIn /> },                             // S02
   { path: '/design', element: <DesignPage /> },
+  { path: '/oferta', element: <Offer /> },
+  { path: '/maxfiylik', element: <Privacy /> },
   {
     path: '/app', element: <AppLayout />, children: [
       { index: true, element: <NewMontage /> },                         // S03

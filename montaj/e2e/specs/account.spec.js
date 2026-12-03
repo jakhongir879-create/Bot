@@ -36,3 +36,14 @@ test('every link and button has a name (logo, header, tab bar)', async ({ page, 
     .filter((el) => el.offsetParent !== null && !(el.getAttribute('aria-label') || el.textContent.trim())).map((el) => el.outerHTML.slice(0, 80)))
   expect(nameless).toEqual([])
 })
+
+test('legal pages exist and are linked from the landing page', async ({ page, a11y }) => {
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Ommaviy oferta' }).click()
+  await expect(page.getByRole('heading', { name: /ommaviy oferta/ })).toBeVisible()
+  await a11y('oferta')
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Maxfiylik siyosati' }).click()
+  await expect(page.getByRole('heading', { name: /maxfiylik siyosati/ })).toBeVisible()
+  await a11y('maxfiylik')
+})

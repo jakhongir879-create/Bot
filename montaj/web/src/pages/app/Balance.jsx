@@ -1,12 +1,13 @@
-// S15 Balance / packages.
+// S15 Balance / packages (+ the one-time trial).
 import { useState } from 'react'
 import { useQueryClient, useQuery } from '@tanstack/react-query'
 import * as RadioGroup from '@radix-ui/react-radio-group'
+import { Sparkles } from 'lucide-react'
 import * as api from '../../data/api.js'
 import { qk, usePackages, useMe } from '../../data/queries.js'
-import { PricingCard, CreditBadge, Toast } from '../../ui/index.jsx'
+import { PricingCard, CreditBadge, Toast, Button } from '../../ui/index.jsx'
 import { PageHeader } from '../../layout/PageHeader.jsx'
-import { formatSom } from '../../data/seed.js'
+import { formatSom, TRIAL, REELS_COST } from '../../data/seed.js'
 
 const PROVIDERS = [['click', 'Click'], ['payme', 'Payme'], ['uzum', 'Uzum']]
 
@@ -27,13 +28,12 @@ export default function Balance() {
       await api.completeTestPayment(payment.id) // test mode only (no merchant keys yet)
       qc.invalidateQueries({ queryKey: qk.me }); qc.invalidateQueries({ queryKey: qk.payments })
       setMsg({ kind: 'success', text: 'To\'lov qabul qilindi, kreditlar hisobingizda.' })
-      setBuying(undefined)
     } catch (e) { setMsg({ kind: 'error', text: e.message }) } finally { setBuying(undefined) }
   }
 
   return (
     <div>
-      <PageHeader title="Balans" sub="Obuna yo'q: paket olasiz, kreditlar 30 kun amal qiladi. Montaj chiqmasa kredit qaytadi." />
+      <PageHeader title="Balans" sub="Obuna yo'q, kartangizdan o'zi hech narsa yechilmaydi. Kreditlar 90 kun amal qiladi. Montaj chiqmasa kredit qaytadi." />
       <p className="mb-6 flex items-center gap-2 text-lg font-semibold">Hozir: <CreditBadge value={me?.balance ?? 0} /></p>
       {msg && <div className="mb-4 max-w-md"><Toast kind={msg.kind}>{msg.text}</Toast></div>}
 
@@ -46,14 +46,25 @@ export default function Balance() {
         </RadioGroup.Root>
       </fieldset>
 
-      <div className="grid gap-5 pt-3 sm:grid-cols-2 lg:grid-cols-4">
+      {me?.trialAvailable && (
+        <section aria-labelledby="trial-h" className="mb-8 flex flex-col gap-4 rounded-lg border-2 border-accent bg-accent-soft p-5 sm:flex-row sm:items-center">
+          <Sparkles className="size-8 shrink-0 text-accent" aria-hidden />
+          <div className="flex-1">
+            <h2 id="trial-h" className="text-lg font-bold">Birinchi video: {formatSom(TRIAL.price)} so'm</h2>
+            <p className="text-sm">{TRIAL.credits} ⚡: istalgan bitta reels uchun yetadi. Suv belgisiz, to'liq sifatda. Har hisobga bir marta.</p>
+          </div>
+          <Button loading={buying === TRIAL.slug} onClick={() => buy(TRIAL.slug)}>{formatSom(TRIAL.price)} so'mga sinash</Button>
+        </section>
+      )}
+
+      <div className="grid gap-5 pt-3 sm:grid-cols-2 lg:grid-cols-3">
         {pkgs?.map((p) => (
-          <PricingCard key={p.slug} name={p.name} credits={p.credits} price={formatSom(p.price)}
-            perReels={formatSom(Math.round(p.price / (p.credits / 45)))} perks={p.perks} badge={p.badge}
+          <PricingCard key={p.slug} name={p.name} who={p.who} credits={p.credits} price={formatSom(p.price)} validDays={p.validDays}
+            perReels={formatSom(Math.round(p.price / (p.credits / REELS_COST)))} perks={p.perks} badge={p.badge}
             highlighted={p.highlighted} loading={buying === p.slug} onBuy={() => buy(p.slug)} />
         ))}
       </div>
-      <p className="mt-3 text-xs text-text-muted">Narxlar vaqtinchalik. «Reels» narxi o'rtacha 45 kreditlik uslub bo'yicha hisoblangan.</p>
+      <p className="mt-3 text-xs text-text-muted">«Reels» narxi Sof uslubi ({REELS_COST} ⚡) bo'yicha. Narx har montajdan oldin ko'rsatiladi.</p>
 
       {payments?.length > 0 && (
         <section aria-labelledby="pay-h" className="mt-8 max-w-xl">

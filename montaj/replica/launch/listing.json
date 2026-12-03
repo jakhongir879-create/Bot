@@ -1,0 +1,21 @@
+{
+  "avoid": [
+    "Montiy",
+    "Monty",
+    "MontyUz",
+    "Nuvi"
+  ],
+  "app_store": {
+    "name": "Sozla: o'zbekcha video montaj",
+    "subtitle": "Subtitr va reels, obunasiz",
+    "promotional_text": "Birinchi videoni 5 000 so'mga sinab ko'ring. Obuna yo'q, narx oldindan ko'rinadi, montaj chiqmasa kredit qaytadi.",
+    "description": "Sozla o'zbek tilida gapiradigan bloger va bizneslar uchun video montaj.\n\nTelefonda olingan xom videoni yuklang. Nutqingiz o'zbekcha matnga aylanadi, siz matnni tekshirib tasdiqlaysiz. Keyin pauza, «ee» va takrorlar kesiladi, so'zma-so'z subtitr qo'yiladi, ovoz tekislanadi.\n\nNega Sozla:\n- Obuna yo'q: kartangizdan o'zi hech narsa yechilmaydi\n- Har montajdan oldin narx va balans ko'rinadi\n- Montaj chiqmasa, kreditlar avtomatik qaytadi\n- Kreditlar 90 kun amal qiladi\n- Tayyor video Telegram'ingizga ham keladi\n\nUslublar: Sof (so'zma-so'z subtitr), Sarlavha (boshida katta hook), Dars (YouTube uchun 16:9, subtitrsiz).\n\nBirinchi video: 5 000 so'm, har hisobga bir marta. Paketlar 149 000 so'mdan.\n\nVideolaringiz faqat montaj uchun ishlatiladi va 7 kundan keyin o'chiriladi.",
+    "keywords": "tiktok,shorts,bloger,uzbek,ozbekcha,matn,ovoz,instagram,youtube,klip,pauza,kesish,montajchi",
+    "whats_new": "Birinchi chiqish: Sof, Sarlavha va Dars uslublari."
+  },
+  "google_play": {
+    "title": "Sozla: o'zbekcha video montaj",
+    "short_description": "Xom videodan o'zbekcha subtitrli reels. Obunasiz, narx oldindan ko'rinadi.",
+    "full_description": "Sozla o'zbek tilida gapiradigan bloger va bizneslar uchun video montaj.\n\nTelefonda olingan xom videoni yuklang. Nutqingiz o'zbekcha matnga aylanadi, siz matnni tekshirib tasdiqlaysiz. Keyin pauza, «ee» va takrorlar kesiladi, so'zma-so'z subtitr qo'yiladi, ovoz tekislanadi.\n\nNega Sozla:\n- Obuna yo'q: kartangizdan o'zi hech narsa yechilmaydi\n- Har montajdan oldin narx va balans ko'rinadi\n- Montaj chiqmasa, kreditlar avtomatik qaytadi\n- Kreditlar 90 kun amal qiladi\n- Tayyor video Telegram'ingizga ham keladi\n\nUslublar: Sof (so'zma-so'z subtitr), Sarlavha (boshida katta hook), Dars (YouTube uchun 16:9, subtitrsiz).\n\nBirinchi video: 5 000 so'm, har hisobga bir marta. Paketlar 149 000 so'mdan.\n\nVideolaringiz faqat montaj uchun ishlatiladi va 7 kundan keyin o'chiriladi."
+  }
+}

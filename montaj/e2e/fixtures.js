@@ -33,8 +33,8 @@ export const test = base.extend({
     await use(async ({ credits = 0, id = newUserId(info) } = {}) => {
       const r = await page.request.post(`${API}/auth/dev`, { data: { id, first_name: 'Sinov' } })
       expect(r.ok()).toBeTruthy()
-      for (let i = 0; i < credits / 100; i++) {
-        const p = await (await page.request.post(`${API}/payments`, { data: { packageSlug: 'boshlash', provider: 'payme' } })).json()
+      for (let i = 0; i < Math.ceil(credits / 150); i++) { // one 'bloger' pack = 150 credits
+        const p = await (await page.request.post(`${API}/payments`, { data: { packageSlug: 'bloger', provider: 'payme' } })).json()
         expect((await page.request.post(`${API}/payments/${p.payment.id}/test-complete`)).ok()).toBeTruthy()
       }
       return id

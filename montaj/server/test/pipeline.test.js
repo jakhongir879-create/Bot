@@ -28,7 +28,7 @@ async function login(id) {
   await c.post('/auth/telegram/webapp', { initData: signInitData({ auth_date: now(), user: { id, first_name: 'T' } }, '123456:TEST-TOKEN') })
   return c
 }
-async function buy(c, slug = 'boshlash') {
+async function buy(c, slug = 'bloger') {
   const p = await c.post('/payments', { packageSlug: slug, provider: 'payme' })
   await c.post(`/payments/${p.body.payment.id}/test-complete`)
 }
@@ -59,30 +59,30 @@ test('pipeline: transcribe -> approve -> render produces a cut 1080x1920 video w
   const dl = await c.get(`/montages/${id}/download`)
   assert.equal((await fetch(dl.body.url)).status, 200)
   assert.match(readFileSync(storage.file(row.srt_key), 'utf8'), /^1\n00:00:00,\d{3} --> /)
-  assert.equal((await c.get('/me')).body.balance, 50)
+  assert.equal((await c.get('/me')).body.balance, 105)
 })
 
 test('fix: first is free, second costs 10; render failure refunds exactly once', { timeout: 120_000 }, async () => {
   const c = await login(9002); await buy(c)
   const id = await uploaded(c)
   await transcribeJob({ montageId: id }); await c.post(`/montages/${id}/approve`); await renderJob({ montageId: id })
-  assert.equal((await c.get('/me')).body.balance, 60)
+  assert.equal((await c.get('/me')).body.balance, 115)
   const f1 = await c.post(`/montages/${id}/fix`, { instructions: 'musiqa balandroq' })
   assert.equal(f1.status, 201)
-  assert.equal((await c.get('/me')).body.balance, 60, 'first fix free')
+  assert.equal((await c.get('/me')).body.balance, 115, 'first fix free')
   await renderJob({ montageId: f1.body.id })
   assert.equal((await c.get(`/montages/${f1.body.id}`)).body.status, 'done')
   const f2 = await c.post(`/montages/${id}/fix`, { instructions: 'yana' })
-  assert.equal((await c.get('/me')).body.balance, 50, 'second fix costs 10')
+  assert.equal((await c.get('/me')).body.balance, 105, 'second fix costs 10')
   // break the source: two attempts fail -> failed + refund
   await pool.query(`update montages set edit_plan = edit_plan || '{"source_key":"u/none/missing.mp4"}' where id=$1`, [f2.body.id])
   await assert.rejects(renderJob({ montageId: f2.body.id }))
   await pool.query(`update montages set status='queued' where id=$1`, [f2.body.id])
   await renderJob({ montageId: f2.body.id })
   assert.equal((await c.get(`/montages/${f2.body.id}`)).body.status, 'failed')
-  assert.equal((await c.get('/me')).body.balance, 60, 'refunded')
+  assert.equal((await c.get('/me')).body.balance, 115, 'refunded')
   await stuckMontagesJob(); await renderJob({ montageId: f2.body.id })
-  assert.equal((await c.get('/me')).body.balance, 60, 'no double refund')
+  assert.equal((await c.get('/me')).body.balance, 115, 'no double refund')
 })
 
 test('credits expire after 30 days; the soonest-expiring lot is used first', async () => {
@@ -92,12 +92,12 @@ test('credits expire after 30 days; the soonest-expiring lot is used first', asy
   const id = await uploaded(c)
   await transcribeJob({ montageId: id }); await c.post(`/montages/${id}/approve`)
   const lots = (await pool.query(`select remaining from credit_lots where user_id=$1 order by expires_at`, [uid])).rows.map((r) => r.remaining)
-  assert.deepEqual(lots, [60, 100])
-  await pool.query(`update credit_lots set expires_at = now() - interval '1 minute' where user_id=$1 and remaining=60`, [uid])
+  assert.deepEqual(lots, [115, 150])
+  await pool.query(`update credit_lots set expires_at = now() - interval '1 minute' where user_id=$1 and remaining=115`, [uid])
   await expireCreditsJob()
-  assert.equal((await c.get('/me')).body.balance, 100)
+  assert.equal((await c.get('/me')).body.balance, 150)
   const led = (await pool.query(`select delta from credit_ledger where user_id=$1 and reason='expire'`, [uid])).rows
-  assert.deepEqual(led, [{ delta: -60 }])
+  assert.deepEqual(led, [{ delta: -115 }])
 })
 
 // ---- Payme --------------------------------------------------------------------------------
@@ -108,7 +108,7 @@ const paymeCall = (method, params, key = 'payme-test-key') => fetch(`${srv.base}
 
 test('payme: auth, check, create, perform twice grants once, cancel after perform refused', async () => {
   const c = await login(9101)
-  const p = (await c.post('/payments', { packageSlug: 'faol', provider: 'payme' })).body.payment
+  const p = (await c.post('/payments', { packageSlug: 'biznes', provider: 'payme' })).body.payment
   assert.equal((await paymeCall('CheckPerformTransaction', { amount: p.amount, account: { payment_id: p.id } }, 'wrong')).error.code, -32504)
   assert.equal((await paymeCall('CheckPerformTransaction', { amount: 1, account: { payment_id: p.id } })).error.code, -31001)
   assert.equal((await paymeCall('CheckPerformTransaction', { amount: p.amount, account: { payment_id: '00000000-0000-0000-0000-000000000000' } })).error.code, -31050)
@@ -119,7 +119,7 @@ test('payme: auth, check, create, perform twice grants once, cancel after perfor
   assert.equal((await paymeCall('CreateTransaction', { id: 'pm-2', time: Date.now(), amount: p.amount, account: { payment_id: p.id } })).error.code, -31051)
   const [x, y] = await Promise.all([paymeCall('PerformTransaction', { id: 'pm-1' }), paymeCall('PerformTransaction', { id: 'pm-1' })])
   assert.equal(x.result.state, 2); assert.equal(y.result.state, 2)
-  assert.equal((await c.get('/me')).body.balance, 300, 'granted once')
+  assert.equal((await c.get('/me')).body.balance, 450, 'granted once')
   assert.equal((await paymeCall('CancelTransaction', { id: 'pm-1', reason: 5 })).error.code, -31007)
   assert.equal((await paymeCall('CheckTransaction', { id: 'pm-1' })).result.state, 2)
   assert.equal((await paymeCall('PerformTransaction', { id: 'nope' })).error.code, -31003)
@@ -129,7 +129,7 @@ test('payme: auth, check, create, perform twice grants once, cancel after perfor
 
 test('payme: cancel before perform, then perform is refused', async () => {
   const c = await login(9102)
-  const p = (await c.post('/payments', { packageSlug: 'boshlash', provider: 'payme' })).body.payment
+  const p = (await c.post('/payments', { packageSlug: 'bloger', provider: 'payme' })).body.payment
   await paymeCall('CreateTransaction', { id: 'pm-3', time: Date.now(), amount: p.amount, account: { payment_id: p.id } })
   assert.equal((await paymeCall('CancelTransaction', { id: 'pm-3', reason: 3 })).result.state, -1)
   assert.equal((await paymeCall('PerformTransaction', { id: 'pm-3' })).error.code, -31008)
@@ -148,7 +148,7 @@ const clickCall = (step, b) => fetch(`${srv.base}/webhooks/click/${step}`, { met
 
 test('click: bad sign, wrong amount, prepare + complete twice grants once', async () => {
   const c = await login(9201)
-  const p = (await c.post('/payments', { packageSlug: 'boshlash', provider: 'click' })).body.payment
+  const p = (await c.post('/payments', { packageSlug: 'bloger', provider: 'click' })).body.payment
   assert.equal((await clickCall('prepare', { ...clickBody(p, 0), sign_string: 'x' })).error, -1)
   assert.equal((await clickCall('prepare', clickBody({ ...p, amount: 100 }, 0))).error, -2)
   const pr = await clickCall('prepare', clickBody(p, 0))
@@ -156,5 +156,5 @@ test('click: bad sign, wrong amount, prepare + complete twice grants once', asyn
   const done = await clickCall('complete', clickBody(p, 1, { merchant_prepare_id: p.id }))
   assert.equal(done.error, 0)
   assert.equal((await clickCall('complete', clickBody(p, 1, { merchant_prepare_id: p.id }))).error, -4)
-  assert.equal((await c.get('/me')).body.balance, 100)
+  assert.equal((await c.get('/me')).body.balance, 150)
 })

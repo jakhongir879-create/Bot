@@ -56,9 +56,9 @@ export async function listStyles(type) {
 }
 export async function listPackages() {
   const list = await call('GET', '/packages')
-  return list.map((p) => {
+  return list.filter((p) => p.kind !== 'trial').map((p) => {
     const meta = PACKAGES.find((x) => x.slug === p.slug) ?? {}
-    return { ...meta, slug: p.slug, name: p.name, credits: p.credits, price: p.price_tiyin / 100 }
+    return { ...meta, slug: p.slug, name: p.name, credits: p.credits, price: p.price_tiyin / 100, validDays: p.valid_days }
   })
 }
 

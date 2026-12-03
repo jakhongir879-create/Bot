@@ -1,6 +1,6 @@
 // Seed data: our own catalogue (styles, prices = placeholders until /replica-launch).
 export const TYPES = [
-  { id: 'reels', icon: 'Smartphone', title: 'Reels', hint: 'Instagram, TikTok, Shorts uchun tik video', from: 40 },
+  { id: 'reels', icon: 'Smartphone', title: 'Reels', hint: 'Instagram, TikTok, Shorts uchun tik video', from: 35 },
   { id: 'youtube', icon: 'MonitorPlay', title: 'YouTube dars', hint: 'Gorizontal 16:9 dars va qo\'llanma', from: 15 },
   { id: 'podcast', icon: 'Mic', title: 'Podkastdan kliplar', hint: 'Uzun suhbatdan qisqa lavhalar', disabled: true },
   { id: 'subtitle', icon: 'Captions', title: 'Faqat subtitr', hint: 'Video kesilmaydi, ustiga matn tushadi', disabled: true },
@@ -8,20 +8,24 @@ export const TYPES = [
 ]
 
 export const STYLES = [
-  { id: 'sof', type: 'reels', name: 'Sof', cost: 40, preview: 'har bir so\'z', voice: false, aspect: '9:16',
+  { id: 'sof', type: 'reels', name: 'Sof', cost: 35, preview: 'har bir so\'z', voice: false, aspect: '9:16',
     about: 'Pauzalar kesiladi, har bir so\'z o\'z vaqtida chiqadi, ostida sokin musiqa.' },
-  { id: 'sarlavha', type: 'reels', name: 'Sarlavha', cost: 50, preview: 'KATTA HOOK', voice: false, aspect: '9:16',
+  { id: 'sarlavha', type: 'reels', name: 'Sarlavha', cost: 45, preview: 'KATTA HOOK', voice: false, aspect: '9:16',
     about: 'Birinchi 3 soniyada gapingiz katta sarlavha bo\'ladi, muhim so\'zlarda yaqinlashish, mos B-roll.' },
   { id: 'dars', type: 'youtube', name: 'Dars', cost: 15, preview: '1-qism · Mavzu', voice: true, aspect: '16:9',
     about: 'Subtitrsiz toza dars: xato va pauzalar kesiladi, bo\'limlar orasida sarlavha kartasi.' },
 ]
 
 export const PACKAGES = [
-  { slug: 'boshlash', name: 'Boshlash', credits: 100, price: 135000, perks: ['Oddiy navbat'] },
-  { slug: 'faol', name: 'Faol', credits: 300, price: 320000, perks: ['Tezroq navbat', '1 bepul tuzatish'], badge: 'Ko\'p tanlanadi', highlighted: true },
-  { slug: 'jamoa', name: 'Jamoa', credits: 600, price: 560000, perks: ['Birinchi navbat', '1 bepul tuzatish'] },
-  { slug: 'agentlik', name: 'Agentlik', credits: 3000, price: 2100000, perks: ['Birinchi navbat', 'Shaxsiy menejer'] },
+  { slug: 'bloger', name: 'Bloger', who: 'Haftada 1–2 ta video qiladiganlar uchun', credits: 150, price: 149000, validDays: 90, perks: ['Oddiy navbat'] },
+  { slug: 'biznes', name: 'Biznes', who: 'Har kuni post qiladigan do\'kon, klinika, kurslar uchun', credits: 450, price: 399000, validDays: 90,
+    perks: ['Tezroq navbat'], badge: 'Ko\'p tanlanadi', highlighted: true },
+  { slug: 'agentlik', name: 'Agentlik', who: 'Bir nechta mijozning videosini qiladiganlar uchun', credits: 2000, price: 1590000, validDays: 90,
+    perks: ['Birinchi navbat'] },
 ]
+export const TRIAL = { slug: 'sinov', credits: 45, price: 5000 }
+// "≈ per reels" is shown for the Sof style
+export const REELS_COST = 35
 
 // Demo STT result (word-level timestamps in the real one).
 export const DEMO_TRANSCRIPT = [

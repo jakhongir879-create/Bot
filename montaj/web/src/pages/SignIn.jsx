@@ -51,7 +51,7 @@ export default function SignIn() {
             : <Button size="lg" icon={Send} loading={busy} onClick={() => tg()}>Telegram orqali kirish</Button>}
           <Button size="lg" variant="secondary" icon={Phone} disabled>Telefon raqam bilan (tez orada)</Button>
         </div>
-        <p className="mt-6 text-xs text-text-muted">Kirish orqali <a className="underline" href="#oferta">foydalanish shartlari</a> va <a className="underline" href="#maxfiylik">maxfiylik siyosati</a>ga rozilik bildirasiz.</p>
+        <p className="mt-6 text-xs text-text-muted">Kirish orqali <Link className="underline" to="/oferta">foydalanish shartlari</Link> va <Link className="underline" to="/maxfiylik">maxfiylik siyosati</Link>ga rozilik bildirasiz.</p>
       </div>
     </main>
   )

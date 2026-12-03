@@ -1,21 +1,24 @@
-// S01 Landing. All copy written fresh for this product.
+// S01 Landing. Copy: replica/launch/landing.md. Every claim here is something the product does today.
 import { Link } from 'react-router'
-import { Upload, FileCheck2, Sparkles, Scissors, Captions, Music } from 'lucide-react'
+import { Upload, FileCheck2, Send, Scissors, Captions, Receipt, RotateCcw, MessageCircle, CalendarClock, Sparkles } from 'lucide-react'
 import { Logo } from '../layout/Logo.jsx'
 import { BRAND } from '../brand.js'
 import { PricingCard, Faq, LanguageSwitcher } from '../ui/index.jsx'
 import { usePackages } from '../data/queries.js'
-import { formatSom } from '../data/seed.js'
+import { formatSom, TRIAL, REELS_COST } from '../data/seed.js'
 
 const STEPS = [
-  { icon: Upload, title: 'Yuklang', text: 'Telefonda olingan videoni tashlang. Duduqlanish va pauzalar muammo emas.' },
-  { icon: FileCheck2, title: 'Matnni tasdiqlang', text: 'O\'zbekcha nutqingiz matnga aylanadi. Bir qarab, xato so\'zni tuzatasiz.' },
-  { icon: Sparkles, title: 'Joylang', text: 'Subtitrli, musiqali, ortiqchasi kesilgan tayyor video Telegram\'ingizga keladi.' },
+  { icon: Upload, title: 'Videoni yuklang', text: 'Telefonda olingan xom video. Duduqlanish, «ee» va pauzalar bo\'lsa ham mayli.' },
+  { icon: FileCheck2, title: 'Matnni tekshiring', text: 'Nutqingiz o\'zbekcha matnga aylanadi. Xato so\'zni tuzatasiz va narxni ko\'rib tasdiqlaysiz.' },
+  { icon: Send, title: 'Tayyor videoni oling', text: 'Ortiqchasi kesilgan, subtitrli video sayt va Telegram chatingizga keladi.' },
 ]
-const WHAT = [
-  { icon: Scissors, text: 'Pauza, «ee», takrorlar kesiladi' },
-  { icon: Captions, text: 'So\'zma-so\'z o\'zbekcha subtitr' },
-  { icon: Music, text: 'Ovoz tozalanadi, ostida sokin musiqa' },
+const FEATURES = [
+  { icon: Receipt, title: 'Obunasiz, narx oldindan', text: 'Har montajdan oldin narx va balans ko\'rinadi. Kartangizdan o\'zi hech narsa yechilmaydi.' },
+  { icon: RotateCcw, title: 'Chiqmasa, kredit qaytadi', text: 'Montaj bizning aybimiz bilan chiqmasa, kreditlar avtomatik hisobingizga qaytadi.' },
+  { icon: Captions, title: 'O\'zbekcha subtitr, so\'zma-so\'z', text: 'Gapirayotgan so\'z ekranda ajralib turadi. Matnni montajdan oldin o\'zingiz tasdiqlaysiz.' },
+  { icon: Scissors, title: 'Pauza va takrorlar kesiladi', text: '«ee», «mm» va qayta aytilgan so\'zlar olib tashlanadi. Xohlasangiz, kesilgan bo\'lakni qaytarasiz.' },
+  { icon: MessageCircle, title: 'Hammasi Telegram ichida', text: 'Ilova o\'rnatish shart emas: videoni botga yuboring, tayyorini o\'sha chatda oling.' },
+  { icon: CalendarClock, title: 'Kreditlar 90 kun turadi', text: 'Bir oyda ishlatib ulgurmasangiz ham kuyib ketmaydi.' },
 ]
 
 export default function Landing() {
@@ -33,63 +36,113 @@ export default function Landing() {
       </header>
 
       <main>
-        <section className="mx-auto grid max-w-[var(--layout-site-max)] items-center gap-10 px-4 py-12 md:grid-cols-2 md:py-20">
+        {/* 1. Hero */}
+        <section className="mx-auto grid max-w-[var(--layout-site-max)] items-center gap-10 px-4 py-12 md:grid-cols-2 md:py-16">
           <div>
-            <p className="text-sm font-semibold text-accent">O'zbek tilidagi videolar uchun</p>
+            <p className="text-sm font-semibold text-accent">O'zbek tilida gapiradigan bloger va bizneslar uchun</p>
             <h1 className="mt-3 text-[clamp(2rem,5vw,3rem)] font-extrabold leading-tight">{BRAND.tagline}</h1>
-            <p className="mt-4 max-w-md text-lg text-text-muted">Xom videoni yuklang: bir necha daqiqada Instagram, TikTok va YouTube uchun tayyor ko'rinishda qaytaramiz.</p>
+            <p className="mt-4 max-w-md text-lg text-text-muted">Xom videoni yuklang: pauzalari kesilgan, o'zbekcha subtitrli reels bir necha daqiqada tayyor. Obunasiz, narxi oldindan ko'rinadi.</p>
             <div className="mt-6 flex flex-wrap gap-3">
-              <Link to="/kirish" className="inline-flex h-12 items-center rounded-md bg-accent px-6 font-semibold text-on-accent hover:bg-accent-hover">Birinchi videoni yuklash</Link>
+              <Link to="/kirish?next=/app/balans" className="inline-flex h-12 items-center rounded-md bg-accent px-6 font-semibold text-on-accent hover:bg-accent-hover">
+                Birinchi videoni {formatSom(TRIAL.price)} so'mga sinash
+              </Link>
               <a href="#qanday" className="inline-flex h-12 items-center rounded-md bg-surface-2 px-6 font-semibold hover:bg-border">Qanday ishlaydi?</a>
             </div>
-            <ul className="mt-8 space-y-2">
-              {WHAT.map(({ icon: I, text }) => <li key={text} className="flex items-center gap-2 text-sm"><I className="size-4 text-accent" aria-hidden />{text}</li>)}
-            </ul>
           </div>
-          <div aria-hidden className="mx-auto grid w-full max-w-sm grid-cols-2 gap-3">
-            <div className="aspect-[9/16] rounded-lg bg-surface-2 p-3 text-xs text-text-muted">Oldin: xom video</div>
-            <div className="relative aspect-[9/16] rounded-lg bg-overlay p-3">
-              <span className="absolute inset-x-3 top-1/4 rounded-sm bg-accent px-2 py-1 text-center font-display text-sm font-extrabold text-on-accent">BU XATONI QILMANG</span>
-              <span className="absolute inset-x-3 bottom-1/4 text-center font-display text-sm font-extrabold text-white">har bir <span className="text-credit-soft">so'z</span> vaqtida</span>
+          <figure className="mx-auto w-full max-w-sm">
+            <img src="/product-s06.png" width="390" height="760" alt="Sozla ilovasi: o'zbekcha matnni tekshirish ekrani, kesiladigan pauzalar va «Tasdiqlash va montaj qilish» tugmasi"
+              className="w-full rounded-lg border border-border shadow-pop" />
+            <figcaption className="mt-2 text-center text-xs text-text-muted">Haqiqiy ekran: montajdan oldin matnni o'zingiz tekshirasiz.</figcaption>
+          </figure>
+        </section>
+
+        {/* 2. The problem */}
+        <section aria-labelledby="muammo" className="bg-surface py-14">
+          <div className="mx-auto max-w-[var(--layout-site-max)] px-4">
+            <h2 id="muammo" className="text-xl font-extrabold">Tanish muammo?</h2>
+            <div className="mt-6 grid gap-4 md:grid-cols-2">
+              <div className="rounded-lg bg-bg p-5 shadow-card">
+                <h3 className="font-bold">Obuna kartangizdan o'zi yechiladi</h3>
+                <p className="mt-1 text-sm text-text-muted">Ko'p montaj ilovalari hamma narsani oylik obuna ortiga qo'yadi, to'lovni esa ogohlantirmasdan yechadi. Pulni qaytarish esa qiyin.</p>
+              </div>
+              <div className="rounded-lg bg-bg p-5 shadow-card">
+                <h3 className="font-bold">O'zbekchani tushunmaydi</h3>
+                <p className="mt-1 text-sm text-text-muted">Xorijiy ilovalar o'zbek tilini qo'llamaydi yoki subtitrni chalkashtiradi. Montaj bilan esa soatlar ketadi.</p>
+              </div>
             </div>
           </div>
         </section>
 
-        <section id="qanday" className="bg-surface py-14">
+        {/* 3. How it works */}
+        <section id="qanday" aria-labelledby="qanday-h" className="mx-auto max-w-[var(--layout-site-max)] px-4 py-14">
+          <h2 id="qanday-h" className="text-xl font-extrabold">Uch qadam</h2>
+          <ol className="mt-6 grid gap-4 md:grid-cols-3">
+            {STEPS.map(({ icon: I, title, text }, i) => (
+              <li key={title} className="rounded-lg bg-surface p-5">
+                <span className="flex items-center gap-2 text-sm font-semibold text-text-muted"><I className="size-5 text-accent" aria-hidden />{i + 1}-qadam</span>
+                <h3 className="mt-2 text-lg font-bold">{title}</h3>
+                <p className="mt-1 text-sm text-text-muted">{text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {/* 4. Features: the fixes first */}
+        <section aria-labelledby="nega" className="bg-surface py-14">
           <div className="mx-auto max-w-[var(--layout-site-max)] px-4">
-            <h2 className="text-xl font-extrabold">Uch qadam</h2>
-            <ol className="mt-6 grid gap-4 md:grid-cols-3">
-              {STEPS.map(({ icon: I, title, text }, i) => (
+            <h2 id="nega" className="text-xl font-extrabold">Nega {BRAND.name}</h2>
+            <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {FEATURES.map(({ icon: I, title, text }) => (
                 <li key={title} className="rounded-lg bg-bg p-5 shadow-card">
-                  <span className="flex items-center gap-2 text-sm font-semibold text-text-muted"><I className="size-5 text-accent" aria-hidden />{i + 1}-qadam</span>
-                  <h3 className="mt-2 text-lg font-bold">{title}</h3>
+                  <I className="size-6 text-accent" aria-hidden />
+                  <h3 className="mt-3 font-bold">{title}</h3>
                   <p className="mt-1 text-sm text-text-muted">{text}</p>
                 </li>
               ))}
-            </ol>
+            </ul>
           </div>
         </section>
 
-        <section id="narxlar" className="mx-auto max-w-[var(--layout-site-max)] px-4 py-14">
-          <h2 className="text-xl font-extrabold">Narxlar</h2>
-          <p className="mt-1 text-text-muted">Obunasiz. Kredit olasiz, istalgan uslubga ishlatasiz. 30 kun amal qiladi.</p>
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {pkgs?.map((p) => <PricingCard key={p.slug} name={p.name} credits={p.credits} price={formatSom(p.price)} perReels={formatSom(Math.round(p.price / (p.credits / 45)))} perks={p.perks} badge={p.badge} highlighted={p.highlighted} onBuy={() => { location.href = '/kirish?next=/app/balans' }} />)}
+        {/* 5. Pricing */}
+        <section id="narxlar" aria-labelledby="narx-h" className="mx-auto max-w-[var(--layout-site-max)] px-4 py-14">
+          <h2 id="narx-h" className="text-xl font-extrabold">Narxlar</h2>
+          <p className="mt-1 text-text-muted">Obuna yo'q. Kredit olasiz, istalgan uslubga ishlatasiz. Reels: {REELS_COST} ⚡ dan.</p>
+          <div className="mt-6 flex flex-col gap-3 rounded-lg border-2 border-accent bg-accent-soft p-5 sm:flex-row sm:items-center">
+            <Sparkles className="size-7 shrink-0 text-accent" aria-hidden />
+            <p className="flex-1"><strong>Birinchi video: {formatSom(TRIAL.price)} so'm.</strong> {TRIAL.credits} ⚡, bitta reels uchun yetadi. Suv belgisiz. Har hisobga bir marta.</p>
+            <Link to="/kirish?next=/app/balans" className="inline-flex h-10 items-center justify-center rounded-md bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">Sinab ko'rish</Link>
+          </div>
+          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {pkgs?.map((p) => <PricingCard key={p.slug} name={p.name} who={p.who} credits={p.credits} price={formatSom(p.price)} validDays={p.validDays ?? 90}
+              perReels={formatSom(Math.round(p.price / (p.credits / REELS_COST)))} perks={p.perks} badge={p.badge} highlighted={p.highlighted}
+              cta="Tanlash" onBuy={() => { location.href = '/kirish?next=/app/balans' }} />)}
           </div>
         </section>
 
-        <section id="savollar" className="mx-auto max-w-2xl px-4 pb-16">
-          <h2 className="mb-4 text-xl font-extrabold">Ko'p so'raladigan savollar</h2>
+        {/* 6. FAQ */}
+        <section id="savollar" aria-labelledby="faq-h" className="mx-auto max-w-2xl px-4 pb-14">
+          <h2 id="faq-h" className="mb-4 text-xl font-extrabold">Savollar</h2>
           <Faq items={[
-            { q: 'Qancha kutaman?', a: 'Bir daqiqalik video odatda bir necha daqiqada tayyor bo\'ladi. Kutib o\'tirish shart emas: tayyor bo\'lganda Telegram\'ga yozamiz.' },
-            { q: 'O\'zbekchani to\'g\'ri yozadimi?', a: 'Ko\'pincha ha. Montajdan oldin matnni o\'zingiz ko\'rib chiqasiz, shuning uchun xato so\'z videoga tushmaydi.' },
-            { q: 'Natija yoqmasa-chi?', a: 'Bitta tuzatish bepul. Montaj bizning aybimiz bilan chiqmasa, kreditlar avtomatik qaytadi.' },
-            { q: 'Videolarim qayerga ketadi?', a: 'Faqat montaj uchun ishlatiladi, reklama yoki AI o\'qitishga berilmaydi. 7 kundan keyin o\'chiriladi.' },
+            { q: 'O\'zbekchani to\'g\'ri yozadimi?', a: 'Ko\'pincha ha, lekin hamma vaqt emas: sheva, shovqin va ruscha so\'zlar xato berishi mumkin. Shuning uchun montajdan oldin matnni o\'zingiz ko\'rasiz va tuzatasiz.' },
+            { q: 'Qancha kutaman?', a: 'Bir daqiqalik video odatda bir necha daqiqada tayyor bo\'ladi. Kutib o\'tirish shart emas: tayyor bo\'lganda Telegram\'ga yuboramiz.' },
+            { q: 'Pulim qachon yechiladi?', a: 'Faqat siz paket yoki sinovni sotib olganingizda. Obuna va avtomatik to\'lov yo\'q. Kredit esa faqat matnni tasdiqlaganingizda yechiladi.' },
+            { q: 'Montaj chiqmasa-chi?', a: 'Bizning tomondagi xato bo\'lsa, kreditlar avtomatik qaytadi, qo\'shimcha so\'rash shart emas.' },
+            { q: 'Qanday videolar bo\'ladi?', a: 'MP4 yoki MOV, reels uchun 3 daqiqagacha, YouTube dars uchun 30 daqiqagacha. Telegram bot orqali 20 MB gacha, kattarog\'ini sayt orqali yuklaysiz.' },
+            { q: 'Videolarim qayerga ketadi?', a: 'Faqat montaj uchun ishlatiladi, reklama yoki AI o\'qitishga berilmaydi. Tayyor video 7 kun saqlanadi, keyin o\'chiriladi. Hisobni o\'chirsangiz, hammasi o\'chadi.' },
           ]} />
+        </section>
+
+        {/* 7. Final call to action */}
+        <section className="bg-accent py-14 text-center text-on-accent">
+          <h2 className="px-4 text-xl font-extrabold">Birinchi videongizni bugun montaj qiling</h2>
+          <p className="mt-2 px-4">{formatSom(TRIAL.price)} so'm, obunasiz. Yoqmasa, boshqa hech narsa to'lamaysiz.</p>
+          <Link to="/kirish?next=/app/balans" className="mt-6 inline-flex h-12 items-center rounded-md bg-bg px-6 font-semibold text-text hover:bg-surface">Boshlash</Link>
         </section>
       </main>
 
-      <footer className="border-t border-border py-8 text-center text-sm text-text-muted">© 2026 {BRAND.name} · <a href="#oferta" className="underline">Oferta</a> · <a href="#maxfiylik" className="underline">Maxfiylik</a></footer>
+      <footer className="border-t border-border py-8 text-center text-sm text-text-muted">
+        © 2026 {BRAND.name} · <Link to="/oferta" className="underline">Ommaviy oferta</Link> · <Link to="/maxfiylik" className="underline">Maxfiylik siyosati</Link>
+      </footer>
     </div>
   )
 }

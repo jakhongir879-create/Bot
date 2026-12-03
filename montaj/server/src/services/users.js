@@ -26,9 +26,10 @@ export async function publicMe(user) {
                                 coalesce(sum(remaining) filter (where kind='subtitle'),0)::int as subtitle,
                                 min(expires_at) filter (where kind='montage') as next_expiry
                          from credit_lots where user_id=$1 and remaining>0 and (expires_at is null or expires_at>now())`, [user.id])
+  const trial = await one('select 1 as used from trial_uses where user_id=$1', [user.id])
   const active = await one(`select count(*)::int as n from montages where user_id=$1 and status in ('uploading','transcribing','awaiting_approval','queued','rendering')`, [user.id])
   return { id: user.id, firstName: user.first_name, username: user.username, language: user.language, refCode: user.ref_code,
-    isAdmin: user.is_admin, balance: bal.montage, subtitleMinutes: bal.subtitle, nextExpiry: bal.next_expiry, activeMontages: active.n }
+    isAdmin: user.is_admin, trialAvailable: !trial, balance: bal.montage, subtitleMinutes: bal.subtitle, nextExpiry: bal.next_expiry, activeMontages: active.n }
 }
 
 export async function deleteAccount(userId) {

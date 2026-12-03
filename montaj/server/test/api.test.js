@@ -18,7 +18,7 @@ async function login(id, name = 'Ali') {
   assert.equal(r.status, 200, JSON.stringify(r.body))
   return c
 }
-async function giveCredits(c, slug = 'boshlash') {
+async function giveCredits(c, slug = 'bloger') {
   const p = await c.post('/payments', { packageSlug: slug, provider: 'payme' })
   assert.equal(p.status, 201)
   assert.match(p.body.payUrl, /^https:\/\/checkout\.test\.paycom\.uz\//)
@@ -67,10 +67,10 @@ test('core loop: create -> upload -> uploaded -> approve charges once', async ()
   assert.equal(noMoney.body.error, 'no_credits')
 
   await giveCredits(c)
-  assert.equal((await c.get('/me')).body.balance, 100)
+  assert.equal((await c.get('/me')).body.balance, 150)
   const [a1, a2] = await Promise.all([c.post(`/montages/${m.body.id}/approve`), c.post(`/montages/${m.body.id}/approve`)])
   assert.equal(a1.status, 200); assert.equal(a2.status, 200)
-  assert.equal((await c.get('/me')).body.balance, 60, 'double approve must charge 40 only once')
+  assert.equal((await c.get('/me')).body.balance, 115, 'double approve must charge 35 only once')
   const srt = await c.get(`/montages/${m.body.id}/srt`)
   assert.match(srt.body, /^1\n00:00:00,000 --> 00:00:01,500\nAssalomu alaykum\n$/)
   assert.equal((await c.patch(`/montages/${m.body.id}/transcript`, { transcript })).status, 409, 'text is frozen after approval')
@@ -85,7 +85,7 @@ test('second user sees nothing of the first', async () => {
   assert.equal((await b.post(`/montages/${m.body.id}/cancel`)).status, 409)
   assert.equal((await b.get(`/montages/${m.body.id}/srt`)).status, 404)
   assert.deepEqual((await b.get('/montages')).body, [])
-  const pid = (await a.post('/payments', { packageSlug: 'boshlash', provider: 'click' })).body.payment.id
+  const pid = (await a.post('/payments', { packageSlug: 'bloger', provider: 'click' })).body.payment.id
   assert.equal((await b.post(`/payments/${pid}/test-complete`)).status, 404)
   assert.equal((await b.get('/payments')).body.length, 0)
 })
@@ -132,4 +132,20 @@ test('bearer token from sign-in works without cookies (Telegram WebView)', async
   const plain = await fetch(`${srv.base}/me`, { headers: { authorization: `Bearer ${r.body.token}` } }).then((x) => x.json())
   assert.equal(plain.firstName, 'B')
   assert.equal(await fetch(`${srv.base}/me`, { headers: { authorization: 'Bearer nonsense' } }).then((x) => x.json()), null)
+})
+
+test('trial: one per account, 5 000 so\'m, 45 credits; then it is gone', async () => {
+  const c = await login(8101)
+  assert.equal((await c.get('/me')).body.trialAvailable, true)
+  const pk = (await c.get('/packages')).body
+  assert.deepEqual(pk.map((p) => [p.slug, p.credits, p.price_tiyin / 100, p.valid_days]),
+    [['sinov', 45, 5000, 30], ['bloger', 150, 149000, 90], ['biznes', 450, 399000, 90], ['agentlik', 2000, 1590000, 90]])
+  const p = await c.post('/payments', { packageSlug: 'sinov', provider: 'payme' })
+  assert.equal(p.status, 201)
+  await c.post(`/payments/${p.body.payment.id}/test-complete`)
+  const me = (await c.get('/me')).body
+  assert.equal(me.balance, 45); assert.equal(me.trialAvailable, false)
+  const again = await c.post('/payments', { packageSlug: 'sinov', provider: 'payme' })
+  assert.equal(again.status, 409); assert.equal(again.body.error, 'trial_used')
+  assert.equal((await c.post('/payments', { packageSlug: 'boshlash', provider: 'payme' })).status, 400, 'old packages are off sale')
 })
