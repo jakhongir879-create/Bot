@@ -1,0 +1,56 @@
+{
+  "mode": "layout",
+  "original": {
+    "width": 390,
+    "height": 844
+  },
+  "clone": {
+    "width": 390,
+    "height": 844
+  },
+  "compared_at": {
+    "width": 390,
+    "height": 844
+  },
+  "height_delta_pct": 0.0,
+  "score": 23.5,
+  "verdict": "different",
+  "regions": [
+    {
+      "x": 0,
+      "y": 96,
+      "w": 384,
+      "h": 748,
+      "cells": 187,
+      "where": "middle centre"
+    },
+    {
+      "x": 160,
+      "y": 0,
+      "w": 224,
+      "h": 64,
+      "cells": 9,
+      "where": "top right"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "w": 128,
+      "h": 64,
+      "cells": 8,
+      "where": "top left"
+    },
+    {
+      "x": 0,
+      "y": 672,
+      "w": 32,
+      "h": 172,
+      "cells": 6,
+      "where": "bottom left"
+    }
+  ],
+  "files": {
+    "original": "replica/screens/S01-390.png",
+    "clone": "replica/clone-screens/S01-390-viewport.png"
+  }
+}
