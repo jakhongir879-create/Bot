@@ -4,7 +4,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { config } from './config.js'
-import { q, one } from './db.js'
+import { q, one, tx } from './db.js'
+import * as credits from './services/credits.js'
 import * as users from './services/users.js'
 import * as montages from './services/montages.js'
 import { storage } from './storage/index.js'
@@ -95,6 +96,40 @@ export function createBot() {
         await ctx.reply(t("Kredit yetarli emas. To'ldiring, keyin «Tasdiqlash»ni qayta bosing."), { reply_markup: new InlineKeyboard().webApp(t("💳 To'ldirish"), appUrl('/app/balans')) })
       } else { await ctx.answerCallbackQuery({ text: t(e.message ?? 'Xato'), show_alert: true }) }
     }
+  })
+
+  // ---- admin commands (users.is_admin = ADMIN_TELEGRAM_IDS) ----------------------------------
+  bot.command('kredit', async (ctx) => {
+    const admin = await me(ctx)
+    if (!admin.is_admin) return // silent for everyone else
+    const [tgId, amount, days = '30'] = (ctx.match ?? '').trim().split(/\s+/)
+    const n = Number(amount), d = Number(days)
+    if (!/^\d+$/.test(tgId ?? '') || !Number.isInteger(n) || n <= 0 || n > 10000 || !Number.isInteger(d) || d <= 0 || d > 365) {
+      return ctx.reply('Foydalanish: /kredit <telegram_id> <miqdor 1–10000> [kun, standart 30]')
+    }
+    const target = await one('select id, telegram_id, language, first_name from users where telegram_id=$1', [tgId])
+    if (!target) return ctx.reply(`Foydalanuvchi ${tgId} topilmadi: u avval botga /start yozishi kerak.`)
+    await tx((c) => credits.grant(c, { userId: target.id, source: 'admin', amount: n, validDays: d, note: `admin ${ctx.from.id}` }))
+    const bal = await users.publicMe(target)
+    await ctx.reply(`✅ ${target.first_name ?? tgId} (${tgId}): +${n} ⚡, ${d} kun. Balans: ${bal.balance} ⚡`)
+    await ctx.api.sendMessage(target.telegram_id, tr(target.language, "🎁 Hisobingizga {n} ⚡ qo'shildi. Balans: {b} ⚡", { n, b: bal.balance }),
+      { reply_markup: new InlineKeyboard().webApp(tr(target.language, 'Yangi montaj'), appUrl()) }).catch(() => {})
+  })
+
+  bot.command('stat', async (ctx) => {
+    const admin = await me(ctx)
+    if (!admin.is_admin) return
+    const row = async (since) => one(`select
+        (select count(*) from users where created_at > now() - $1::interval)::int as users,
+        (select count(*) from montages where created_at > now() - $1::interval and fix_of is null)::int as uploads,
+        (select count(*) from montages where approved_at > now() - $1::interval)::int as approved,
+        (select count(*) from montages where finished_at > now() - $1::interval)::int as done,
+        (select count(*) from montages where status='failed' and updated_at > now() - $1::interval)::int as failed,
+        (select count(*) from payments where status='paid' and paid_at > now() - $1::interval)::int as payments,
+        (select coalesce(sum(amount_tiyin),0)::bigint / 100 from payments where status='paid' and paid_at > now() - $1::interval) as som`, [since])
+    const fmt = (r) => `👤 ${r.users} · ⬆️ ${r.uploads} · ✅ ${r.approved} · 🎬 ${r.done} · ❌ ${r.failed} · 💳 ${r.payments} (${new Intl.NumberFormat('ru-RU').format(r.som).replace(/\u00a0/g, ' ')} so'm)`
+    const [day, week] = [await row('24 hours'), await row('7 days')]
+    await ctx.reply(`📊 24 soat: ${fmt(day)}\n📊 7 kun: ${fmt(week)}\n\n👤 yangi · ⬆️ yuklangan · ✅ tasdiqlangan · 🎬 tayyor · ❌ chiqmagan · 💳 to'lovlar`)
   })
 
   bot.catch((err) => console.error('[bot]', err.error?.message ?? err.message))

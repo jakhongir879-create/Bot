@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { resetDb, pool } from './helpers.js'
 import { createBot } from '../src/bot.js'
 import { stopBoss } from '../src/queue.js'
+import { config } from '../src/config.js'
 
 let bot, sent
 before(async () => {
@@ -78,4 +79,29 @@ test('a Russian Telegram user gets the bot in Russian', async () => {
   assert.equal(last('sendMessage').reply_markup.inline_keyboard[0][0].text, '📱 Открыть приложение')
   await bot.handleUpdate({ update_id: uid++, message: { message_id: 51, date: 0, chat: { id: 990, type: 'private' }, from: ru, document: { file_id: 'd2', file_unique_id: 'd2', mime_type: 'application/pdf', file_size: 10 } } })
   assert.equal(last('sendMessage').text, 'Отправьте видео MP4/MOV или голосовое сообщение.')
+})
+
+test('admin /kredit and /stat: only admins; grants a 30-day lot and tells the user; stats count the funnel', async () => {
+  const cmd = (from, text) => bot.handleUpdate({ update_id: uid++, message: { message_id: uid, date: 0, chat: { id: from.id, type: 'private' }, from, text,
+    entities: [{ type: 'bot_command', offset: 0, length: text.split(' ')[0].length }] } })
+  const admin = { id: 4242, is_bot: false, first_name: 'Admin' }
+  sent.length = 0
+  await cmd(admin, '/kredit 777 100')
+  assert.equal(sent.filter((x) => x.method === 'sendMessage').length, 0, 'not an admin yet: silent')
+  config.adminIds = new Set(['4242'])
+  await cmd(admin, '/kredit 777 abc')
+  assert.match(last('sendMessage').text, /^Foydalanish: \/kredit/)
+  await cmd(admin, '/kredit 123456789 50')
+  assert.match(last('sendMessage').text, /topilmadi/)
+  sent.length = 0
+  await cmd(admin, '/kredit 777 100')
+  const msgs = sent.filter((x) => x.method === 'sendMessage')
+  assert.match(msgs[0].payload.text, /^✅ Ali \(777\): \+100 ⚡, 30 kun\. Balans: 100 ⚡$/)
+  assert.equal(msgs[1].payload.chat_id, 777)
+  assert.match(msgs[1].payload.text, /^🎁 Hisobingizga 100 ⚡ qo'shildi\. Balans: 100 ⚡$/)
+  const lot = (await pool.query(`select l.source, l.granted, (l.expires_at - now()) > interval '29 days' as d30 from credit_lots l join users u on u.id=l.user_id where u.telegram_id=777`)).rows
+  assert.deepEqual(lot, [{ source: 'admin', granted: 100, d30: true }])
+  await cmd(admin, '/stat')
+  assert.match(last('sendMessage').text, /^📊 24 soat: 👤 \d+ · ⬆️ \d+ · ✅ \d+ · 🎬 \d+ · ❌ \d+ · 💳 \d+ \([\d ]+ so'm\)\n📊 7 kun:/)
+  config.adminIds = new Set()
 })

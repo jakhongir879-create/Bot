@@ -68,7 +68,7 @@ HTTPS: automatic on Vercel and Render; check both `https://sozla.uz` and `https:
 - Uptime: a free monitor (UptimeRobot / Better Stack) on `https://sozla.uz/` and `https://api.sozla.uz/health`, alerting your phone.
 - Errors: Render logs now; add Sentry to API, worker and web before the public launch (not integrated yet).
 - Admin alerts in Telegram (to `ADMIN_TELEGRAM_IDS`): failed renders, transcription errors, render timeouts and 5xx on payment webhooks; the same text at most once per 10 minutes (tested).
-- Funnel from our own DB: sign-ins → uploads → approved → done → paid (daily SQL).
+- Funnel: `/stat` in the bot (admins only): new users, uploads, approved, done, failed, payments and their sum for 24 h and 7 days.
 - After deploying: do the whole flow on the live site yourself (sign in with Telegram, trial, upload a real 30 s Uzbek video, approve, receive it in Telegram), then on your phone inside the Mini App.
 
 ## 5. First week: what to watch

@@ -12,7 +12,7 @@
 ## Before launch: a beta list
 
 - A Telegram channel for Sozla (the owner creates it) with a pinned "Beta: first video free for the first 50 people who reply", answered by hand.
-- Invite **10–20 real creators and small businesses** you can talk to (see "first 10"). Give them the trial by hand (admin credits), watch them use it, write down every place they hesitate.
+- Invite **10–20 real creators and small businesses** you can talk to (see "first 10"). Give them credits by hand in the bot: `/kredit <telegram_id> <miqdor> [kun]` (admins only; they get a message), watch them use it, write down every place they hesitate. `/stat` shows the 24 h / 7 day funnel.
 - Ask each one, after their first video: would you pay 149 000 so'm for 4 more? What would stop you?
 
 ## Analytics and errors (live before the first outside user)
