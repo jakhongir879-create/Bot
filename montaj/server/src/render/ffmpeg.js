@@ -176,7 +176,7 @@ export function buildAss({ segments, ranges, aspect, size, captions = true, hook
 }
 
 /** Cuts + captions + loudness. onProgress(0..100). */
-export async function renderStyle({ src, segments, style, aspect, out, workdir, musicPath, onProgress, script = 'latin', caption }) {
+export async function renderStyle({ src, segments, style, aspect, out, workdir, musicPath, onProgress, script = 'latin', caption, reframe }) {
   const info = await probe(src)
   // "cuts: false" (subtitles only): keep the whole video
   const ranges = style.config?.cuts === false ? [[0, info.durationMs]] : keepRanges(segments, info.durationMs, 60)
@@ -191,8 +191,14 @@ export async function renderStyle({ src, segments, style, aspect, out, workdir, 
   await writeFile(assPath, buildAss({ segments, ranges, aspect, size, captions, hook, script, caption }))
 
   const f = []
+  // a wide source for a vertical result (podcast clips): each range gets its own crop window
+  const [W, H] = size
+  const wide = reframe && info.width / info.height > W / H + 0.01
+  const crops = wide ? await reframe(ranges, info, W / H) : null
+  const cw = Math.round((info.height * W / H) / 2) * 2
   ranges.forEach(([a, b], i) => {
-    f.push(`[0:v]trim=start=${a / 1000}:end=${b / 1000},setpts=PTS-STARTPTS[v${i}]`)
+    const crop = crops ? `,crop=${cw}:${info.height}:${Math.min(info.width - cw, Math.max(0, Math.round(crops[i] * info.width)))}:0,scale=${W}:${H},setsar=1` : ''
+    f.push(`[0:v]trim=start=${a / 1000}:end=${b / 1000},setpts=PTS-STARTPTS${crop}[v${i}]`)
     f.push(`[0:a]atrim=start=${a / 1000}:end=${b / 1000},asetpts=PTS-STARTPTS,afade=t=in:d=0.02,afade=t=out:st=${Math.max(0, (b - a) / 1000 - 0.02)}:d=0.02[a${i}]`)
   })
   f.push(`${ranges.map((_, i) => `[v${i}][a${i}]`).join('')}concat=n=${ranges.length}:v=1:a=1[vc][ac]`)

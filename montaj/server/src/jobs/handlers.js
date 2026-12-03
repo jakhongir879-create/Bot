@@ -9,6 +9,7 @@ import { enqueue } from '../queue.js'
 import { transcribe as stt } from '../stt/index.js'
 import { segment } from '../stt/segment.js'
 import { suggestClips, clipSegments } from '../services/clips.js'
+import { followSpeaker } from '../render/reframe.js'
 import { normalize, extractAudio, renderStyle, musicPathFor } from '../render/ffmpeg.js'
 import { toSrt } from '../services/srt.js'
 import { failAndRefund } from '../services/montages.js'
@@ -47,7 +48,8 @@ export async function transcribeJob({ montageId }) {
     const local = []
     for (const p of parts) { const f = path.join(dir, `part-${p.ord}`); await storage.download(p.file_key, f); local.push(f) }
     const src = path.join(dir, 'source.mp4')
-    const info = await normalize(local, src, m.aspect)
+    // a podcast keeps its wide frame: each clip is cropped to 9:16 later, following the speaker
+    const info = await normalize(local, src, m.type_code === 'podcast' ? 'original' : m.aspect)
     const max = MAX_SOURCE_MS[m.type_code] ?? MAX_SOURCE_MS.reels
     if (info.durationMs > max) {
       await q(`update montages set status='failed', error=$2 where id=$1`, [montageId, `Video ${Math.ceil(info.durationMs / 60000)} daqiqa: bu tur uchun ${max / 60000} daqiqagacha`])
@@ -94,7 +96,8 @@ export async function renderJob({ montageId }) {
     const stage = (p) => (p < 35 ? 'Pauzalar kesilmoqda' : p < 75 ? 'Subtitr qo\'yilmoqda' : 'Ovoz va musiqa')
     const script = m.edit_plan?.script ?? 'latin'
     const base = { src, workdir: dir, aspect: m.aspect, style: { slug: m.style_slug, config: m.style_config },
-      musicPath: musicPathFor(m.edit_plan?.music ?? m.style_config?.music ?? 'yoq'), script, caption: m.edit_plan?.caption }
+      musicPath: musicPathFor(m.edit_plan?.music ?? m.style_config?.music ?? 'yoq'), script, caption: m.edit_plan?.caption,
+      reframe: m.type_code === 'podcast' ? followSpeaker(src) : undefined }
     // a podcast renders each selected clip as its own video; everything else renders once
     const clips = m.type_code === 'podcast' ? (m.edit_plan?.clips ?? []).map((c, i) => ({ ...c, i })).filter((c) => c.selected) : [null]
     if (!clips.length) throw new Error('no clips selected')
