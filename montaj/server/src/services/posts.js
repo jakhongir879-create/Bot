@@ -5,6 +5,11 @@ import { bad, notFound, conflict } from '../errors.js'
 import { storage } from '../storage/index.js'
 import { instagram } from '../social/instagram.js'
 import { seal, open } from '../social/crypto.js'
+import { renderCarousel } from '../render/carousel.js'
+import { randomUUID } from 'node:crypto'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 
 const TZ_MIN = 5 * 60 // Asia/Tashkent is UTC+5 all year
 export const toPublic = (p) => p && ({
@@ -81,6 +86,23 @@ export async function fromMontage(userId, montageId, { clip = null, caption } = 
   const title = (m.edit_plan?.title ?? '').replace(/ \(qayta\)$/, '')
   return one(`insert into posts (user_id, kind, montage_id, clip, caption, media) values ($1,'reel',$2,$3,$4,$5) returning *`,
     [userId, montageId, clip, (caption ?? title).slice(0, 2200), JSON.stringify([{ key, type: 'video' }])])
+}
+
+/** Draws the slides, stores them and opens a carousel draft with a caption built from the points. */
+export async function createCarousel(userId, { title, slides, theme = 'oq', handle, cta, caption }) {
+  const acc = await one('select username from ig_accounts where user_id=$1', [userId])
+  const at = handle ?? (acc?.username ? `@${acc.username}` : '')
+  const dir = await mkdtemp(path.join(tmpdir(), 'car-'))
+  try {
+    const files = await renderCarousel({ title, slides, theme, handle: at, cta, workdir: dir })
+    const id = randomUUID(), keys = []
+    for (const [i, f] of files.entries()) {
+      const key = `u/${userId}/c/${id}/slide-${String(i + 1).padStart(2, '0')}.jpg`
+      await storage.upload(key, f, 'image/jpeg'); keys.push(key)
+    }
+    const text = caption ?? [title, '', ...slides.map((s, i) => `${i + 1}. ${s.title || s.text}`), '', cta || "Foydali bo'lsa, saqlab qo'ying 📌"].join('\n')
+    return carouselDraft(userId, { keys, caption: text })
+  } finally { await rm(dir, { recursive: true, force: true }) }
 }
 
 /** A carousel draft from images already in storage. */

@@ -147,3 +147,4 @@ export const setPostCaption = (id, caption) => call('PATCH', `/posts/${id}`, { c
 export const approvePost = (id, when = 'slot') => call('POST', `/posts/${id}/approve`, { when })
 export const cancelPost = (id) => call('POST', `/posts/${id}/cancel`)
 export const getPostMedia = async (id, n = 0) => (await call('GET', `/posts/${id}/media/${n}`)).url
+export const createCarousel = (data) => call('POST', '/carousels', data)

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams, Link } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { Camera, CalendarClock, Send, X, Check, ExternalLink, Plus, Trash2 } from 'lucide-react'
+import { Camera, CalendarClock, Send, X, Check, ExternalLink, Plus, Trash2, LayoutGrid } from 'lucide-react'
 import * as api from '../../data/api.js'
 import { qk, useInstagram, useSlots, usePosts } from '../../data/queries.js'
 import { Button, Toast, EmptyState } from '../../ui/index.jsx'
@@ -88,6 +88,68 @@ function SlotsCard({ msg }) {
   )
 }
 
+const THEMES = [['oq', 'Oq'], ['qora', 'Qora'], ['yashil', 'Yashil']]
+function CarouselForm({ msg, onDone }) {
+  const t = useT(), qc = useQueryClient()
+  const [title, setTitle] = useState('')
+  const [theme, setTheme] = useState('oq')
+  const [slides, setSlides] = useState([{ title: '', text: '' }, { title: '', text: '' }, { title: '', text: '' }])
+  const [busy, setBusy] = useState(false)
+  const set = (i, patch) => setSlides((xs) => xs.map((x, k) => (k === i ? { ...x, ...patch } : x)))
+  const filled = slides.filter((s) => s.title.trim() || s.text.trim())
+  async function submit(e) {
+    e.preventDefault()
+    if (!title.trim() || filled.length < 2) return msg({ kind: 'error', text: t('Sarlavha va kamida 2 ta bandni yozing') })
+    setBusy(true)
+    try {
+      const p = await api.createCarousel({ title: title.trim(), theme, slides: filled.map((s) => ({ title: s.title.trim(), text: s.text.trim() })) })
+      qc.invalidateQueries({ queryKey: qk.posts }); onDone(p.id)
+      setTitle(''); setSlides([{ title: '', text: '' }, { title: '', text: '' }, { title: '', text: '' }])
+    } catch (err) { msg({ kind: 'error', text: errText(t, err) }) } finally { setBusy(false) }
+  }
+  return (
+    <form onSubmit={submit} aria-labelledby="car-h" className="rounded-lg bg-surface p-4">
+      <h2 id="car-h" className="flex items-center gap-2 font-semibold"><LayoutGrid className="size-5 text-primary" aria-hidden />{t('Carousel yaratish')}</h2>
+      <p className="mt-1 text-sm text-text-muted">{t("Mavzu va bandlarni yozing: slaydlarni o'zi chizadi (muqova, bandlar, oxirida chaqiruv).")}</p>
+      <label className="mt-3 block text-sm font-semibold">{t('Sarlavha (muqova)')}
+        <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className="mt-1 h-11 w-full rounded-md border border-border bg-bg px-3 font-normal" placeholder={t('Masalan: Telegram bot biznesga nima beradi')} />
+      </label>
+      <ol className="mt-3 space-y-2">
+        {slides.map((s, i) => (
+          <li key={i} className="flex gap-2 rounded-md border border-border bg-bg p-2">
+            <span className="mt-2 w-6 shrink-0 text-center font-semibold text-primary">{i + 1}</span>
+            <div className="grid min-w-0 flex-1 gap-2">
+              <input value={s.title} onChange={(e) => set(i, { title: e.target.value })} maxLength={80} aria-label={t('{n}-band sarlavhasi', { n: i + 1 })} placeholder={t('Band sarlavhasi')} className="h-10 rounded-md border border-border bg-bg px-2 font-semibold" />
+              <textarea value={s.text} onChange={(e) => set(i, { text: e.target.value })} maxLength={300} rows={2} aria-label={t('{n}-band matni', { n: i + 1 })} placeholder={t('Qisqa izoh (ixtiyoriy)')} className="rounded-md border border-border bg-bg p-2" />
+            </div>
+            {slides.length > 2 && <button type="button" aria-label={t('{n}-bandni olib tashlash', { n: i + 1 })} onClick={() => setSlides((xs) => xs.filter((_, k) => k !== i))} className="grid size-8 place-items-center rounded-md text-text-muted hover:bg-surface-2"><X className="size-4" /></button>}
+          </li>
+        ))}
+      </ol>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {slides.length < 8 && <Button type="button" size="sm" variant="secondary" icon={Plus} onClick={() => setSlides((xs) => [...xs, { title: '', text: '' }])}>{t("Band qo'shish")}</Button>}
+          <span className="text-sm text-text-muted">{t('Rang')}:</span>
+          {THEMES.map(([id, name]) => (
+            <label key={id} className={`cursor-pointer rounded-pill px-3 py-1 text-sm font-semibold ${theme === id ? 'bg-bg shadow-card' : 'bg-surface-2 text-text-muted'}`}>
+              <input type="radio" name="theme" value={id} checked={theme === id} onChange={() => setTheme(id)} className="sr-only" />{t(name)}
+            </label>
+          ))}
+        </div>
+        <Button type="submit" size="sm" loading={busy}>{t('Slaydlarni yaratish')}</Button>
+      </div>
+    </form>
+  )
+}
+
+function Thumbs({ p }) {
+  const t = useT()
+  const [urls, setUrls] = useState([])
+  useEffect(() => { Promise.all(p.media.map((_, n) => api.getPostMedia(p.id, n).catch(() => null))).then(setUrls) }, [p.id, p.media.length])
+  if (!urls.some(Boolean)) return null
+  return <div tabIndex={0} role="group" aria-label={t('Slaydlar')} className="mt-2 flex gap-1 overflow-x-auto rounded-md focus-visible:outline-2 focus-visible:outline-primary">{urls.map((u, n) => u && <img key={n} src={u} alt="" className="h-28 w-[90px] shrink-0 rounded-md object-cover" />)}</div>
+}
+
 function PostCard({ p, focus, msg }) {
   const t = useT(), qc = useQueryClient()
   const [caption, setCaption] = useState(p.caption)
@@ -112,6 +174,7 @@ function PostCard({ p, focus, msg }) {
             {p.scheduledAt && p.status === 'scheduled' && <span className="text-text-muted">· {fmt(p.scheduledAt)}</span>}
             {p.permalink && <a href={p.permalink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-primary underline">{t('Instagramda ochish')}<ExternalLink className="size-3.5" aria-hidden /></a>}
           </p>
+          {p.kind === 'carousel' && <Thumbs p={p} />}
           {editable
             ? <label className="mt-2 block text-sm font-semibold">{t('Post matni')}
                 <textarea value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={2200} rows={focus ? 6 : 3} className="mt-1 w-full rounded-md border border-border bg-bg p-2 font-normal" />
@@ -135,10 +198,11 @@ export default function Smm() {
   const t = useT(), qc = useQueryClient()
   const [params] = useSearchParams()
   const focus = params.get('post')
+  const [created, setCreated] = useState(null)
   const [msg, setMsg] = useState(params.get('ig') === 'ok' ? { kind: 'success', text: t('Instagram ulandi') } : params.get('ig') === 'error' ? { kind: 'error', text: t("Instagram ulanmadi. Qayta urinib ko'ring.") } : undefined)
   const { data: posts = [], isLoading } = usePosts()
   useEffect(() => { if (params.get('ig')) qc.invalidateQueries({ queryKey: qk.instagram }) }, [params, qc])
-  useEffect(() => { if (focus) document.getElementById(`post-${focus}`)?.scrollIntoView({ block: 'center' }) }, [focus, posts.length])
+  useEffect(() => { const f = created ?? focus; if (f) document.getElementById(`post-${f}`)?.scrollIntoView({ block: 'center' }) }, [focus, created, posts.length])
   const active = posts.filter((p) => p.status !== 'cancelled')
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -146,10 +210,11 @@ export default function Smm() {
       {msg && <Toast kind={msg.kind}>{msg.text}</Toast>}
       <AccountCard msg={setMsg} />
       <SlotsCard msg={setMsg} />
+      <CarouselForm msg={setMsg} onDone={setCreated} />
       <section aria-labelledby="posts-h">
         <h2 id="posts-h" className="mb-2 font-semibold">{t('Postlar')}</h2>
         {isLoading ? <div className="h-24 animate-pulse rounded-lg bg-surface-2" />
-          : active.length ? <ul className="space-y-3">{active.map((p) => <PostCard key={p.id} p={p} focus={p.id === focus} msg={setMsg} />)}</ul>
+          : active.length ? <ul className="space-y-3">{active.map((p) => <PostCard key={p.id} p={p} focus={p.id === focus || p.id === created} msg={setMsg} />)}</ul>
             : <EmptyState icon={Check} title={t("Hali post yo'q")} text={t("Tayyor video sahifasida «Instagramga chiqarish» tugmasini bosing.")} action={<Link className="font-semibold text-primary underline" to="/app/tarix">{t('Montajlarga o\'tish')}</Link>} />}
       </section>
     </div>

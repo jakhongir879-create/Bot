@@ -263,3 +263,9 @@ export async function approvePost(id, when = 'slot') {
 }
 export async function cancelPost(id) { await wait(100); const p = smm().posts.find((x) => x.id === id); p.status = 'cancelled'; save(); return structuredClone(p) }
 export async function getPostMedia() { return import.meta.env.VITE_DEMO_VIDEO_URL || null }
+export async function createCarousel({ title, slides }) {
+  await wait(500)
+  const p = { id: uid(), kind: 'carousel', status: 'draft', caption: [title, '', ...slides.map((s, i) => `${i + 1}. ${s.title || s.text}`)].join('\n'),
+    media: Array.from({ length: slides.length + 2 }, () => ({ type: 'image' })), createdAt: new Date().toISOString() }
+  smm().posts.unshift(p); save(); return structuredClone(p)
+}

@@ -30,3 +30,25 @@ test('SMM: connect Instagram, finished video -> post draft -> edit caption -> pu
   await page.reload()
   await expect(page.getByRole('link', { name: 'Instagramda ochish' })).toBeVisible()
 })
+
+test('SMM: carousel from a title and points -> slides shown -> queued by the weekly plan', async ({ page, signIn, a11y }) => {
+  test.setTimeout(120_000)
+  await signIn({ credits: 100 })
+  await page.goto('/app/smm')
+  await page.getByRole('button', { name: 'Ulash' }).click()
+  await expect(page.getByText('Instagram ulandi')).toBeVisible()
+  await page.getByRole('button', { name: 'Har kuni 19:00' }).click()
+  await page.getByRole('textbox', { name: 'Sarlavha (muqova)' }).fill('Bot biznesga nima beradi')
+  await page.getByRole('textbox', { name: '1-band sarlavhasi' }).fill('24/7 javob')
+  await page.getByRole('textbox', { name: '1-band matni' }).fill('Kechasi ham mijoz kutib qolmaydi')
+  await page.getByRole('textbox', { name: '2-band sarlavhasi' }).fill('Katalog va narxlar')
+  await page.getByRole('button', { name: 'Slaydlarni yaratish' }).click()
+  await expect(page.locator('img[src*="slide-"]')).toHaveCount(4, { timeout: 30_000 }) // cover + 2 points + CTA
+  await a11y('SMM carousel')
+  await page.getByRole('button', { name: "Tasdiqlash: jadval bo'yicha" }).first().click()
+  await expect(page.getByText('Navbatda')).toBeVisible()
+  const p = (await (await page.request.get(`${API}/posts`)).json())[0]
+  expect(p.kind).toBe('carousel'); expect(p.status).toBe('scheduled')
+  const at = new Date(p.scheduledAt)
+  expect([(at.getUTCHours() + 5) % 24, at.getUTCMinutes()]).toEqual([19, 0])
+})

@@ -19,6 +19,7 @@ import { alertAdmins } from './queue.js'
 import { toSrt } from './services/srt.js'
 import * as posts from './services/posts.js'
 import { instagram } from './social/instagram.js'
+import { THEMES } from './render/carousel.js'
 import { CAPTION_LOOKS, CAPTION_POS, CAPTION_SIZE, MUSIC } from './render/ffmpeg.js'
 
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next)
@@ -219,6 +220,12 @@ export function createApp({ telegramWebhook } = {}) {
   app.post('/posts', requireUser, ah(async (req, res) => {
     const b = body(z.object({ montageId: z.string().max(40), clip: z.number().int().min(0).max(19).nullable().optional(), caption: z.string().max(2200).optional() }), req)
     res.status(201).json(posts.toPublic(await posts.fromMontage(req.user.id, b.montageId, { clip: b.clip ?? null, caption: b.caption })))
+  }))
+  app.post('/carousels', requireUser, rateLimit({ windowMs: 60_000, limit: 10, keyGenerator: (req) => req.user.id, standardHeaders: 'draft-8', legacyHeaders: false }), ah(async (req, res) => {
+    const b = body(z.object({ title: z.string().min(1).max(120), theme: z.enum(Object.keys(THEMES)).default('oq'),
+      slides: z.array(z.object({ title: z.string().max(80).default(''), text: z.string().max(300).default('') }).refine((s) => s.title || s.text, 'empty slide')).min(2).max(8),
+      handle: z.string().max(40).optional(), cta: z.string().max(80).optional(), caption: z.string().max(2200).optional() }), req)
+    res.status(201).json(posts.toPublic(await posts.createCarousel(req.user.id, b)))
   }))
   app.patch('/posts/:id', requireUser, ah(async (req, res) => {
     const { caption } = body(z.object({ caption: z.string().max(2200) }), req)

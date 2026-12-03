@@ -100,3 +100,22 @@ test('a failing publish is retried, then marked failed with the reason; it can b
   await c.post(`/posts/${p.id}/approve`, { when: 'now' }); await publishDue()
   assert.equal((await c.get('/posts')).body.find((x) => x.id === p.id).status, 'published')
 })
+
+test('carousel: slides are drawn as JPEGs (cover, points, CTA), stored, and published as one carousel', async () => {
+  const c = await login(7005)
+  const { url } = (await c.post('/social/instagram/connect')).body
+  await fetch(`${srv.base}/social/instagram/callback?code=fake&state=${encodeURIComponent(new URL(url).searchParams.get('state'))}`, { redirect: 'manual' })
+  assert.equal((await c.post('/carousels', { title: 'x', slides: [{ title: 'faqat bitta' }] })).status, 400)
+  const r = await c.post('/carousels', { title: 'Bot nima beradi', theme: 'qora', slides: [{ title: '24/7 javob', text: 'Kechasi ham' }, { title: 'Katalog' }, { text: 'Buyurtma qabul qiladi' }] })
+  assert.equal(r.status, 201, JSON.stringify(r.body))
+  const p = r.body
+  assert.equal(p.kind, 'carousel'); assert.equal(p.media.length, 5) // cover + 3 + CTA
+  assert.match(p.caption, /^Bot nima beradi\n\n1\. 24\/7 javob\n2\. Katalog\n3\. Buyurtma qabul qiladi/)
+  const img = await fetch((await c.get(`/posts/${p.id}/media/1`)).body.url)
+  const bytes = Buffer.from(await img.arrayBuffer())
+  assert.equal(bytes.subarray(0, 3).toString('hex'), 'ffd8ff', 'JPEG')
+  await c.post(`/posts/${p.id}/approve`, { when: 'now' }); await publishDue()
+  assert.equal((await c.get('/posts')).body.find((x) => x.id === p.id).status, 'published')
+  const sent = fakeLog.at(-1)
+  assert.equal(sent.kind, 'carousel'); assert.equal(sent.imageUrls.length, 5)
+})

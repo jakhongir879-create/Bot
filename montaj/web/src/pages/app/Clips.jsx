@@ -64,7 +64,7 @@ function ClipCard({ id, clip, title, onInstagram }) {
         <p className="line-clamp-2 text-sm text-text-muted">{clip.title}</p>
         <div className="mt-2 flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" icon={Download} disabled={!url} onClick={async () => { window.location.href = await api.getDownloadUrl(id, clip.i) }}>{t('Yuklab olish')}</Button>
-          {onInstagram && <Button size="sm" variant="secondary" icon={Camera} aria-label={`${name}: ${t('Instagramga chiqarish')}`} onClick={() => onInstagram(clip.i)}>Instagram</Button>}
+          {onInstagram && <Button size="sm" variant="secondary" icon={Camera} aria-label={`Instagram: ${name}`} onClick={() => onInstagram(clip.i)}>Instagram</Button>}
         </div>
       </div>
     </li>
