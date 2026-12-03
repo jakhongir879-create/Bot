@@ -17,7 +17,7 @@ Every e2e spec fails on: a console error, any 5xx response, and serious/critical
 | F02-E2 | refresh on S06 after editing a word | the edit is still there | auto |
 | F02-E3 | back button on S05 → S04 | style still selectable, no montage created | auto |
 | F02-E4 | emoji and accents in the edited text (o'g'il, ʻ, «», 🔥) | saved and in the .srt | auto |
-| F02-E5 | very long text in a segment (2 000 chars) | saved; 2 001 refused by the server | auto + server |
+| F02-E5 | very long text in a segment (2 000 chars) | saved; 2 001 refused by the server | **not automated yet** (server has the limit) |
 | F02-E6 | file name 120 characters | title shortened, layout does not break at 390 px | auto |
 | F02-E7 | video longer than 3 min | error before upload | auto |
 | F02-E8 | wrong file type (.png renamed?) | error, nothing uploaded | auto |
@@ -30,7 +30,7 @@ Every e2e spec fails on: a console error, any 5xx response, and serious/critical
 | F02-E15 | two tabs approve the same montage | charged once | server |
 | F02-N1 | not enough credits at approval | message + link to top up; text kept | auto |
 | F02-N2 | render fails twice | "failed", credits refunded once | server |
-| F02-N3 | montage deleted by expiry (7 days) | "expired" screen | server (cleanup job) |
+| F02-N3 | montage deleted by expiry (7 days) | "expired" screen | **not automated yet** (cleanup job untested) |
 
 ## F03 Fix the finished video
 | F03-H1 | first fix free → new montage renders | balance unchanged | auto + server |
@@ -68,7 +68,7 @@ n/a: not built yet.
 
 ## Last run (2026-12-03)
 
-- e2e: **37 run, 37 passed** (19 specs × mobile Pixel 7 + desktop 1440, 1 desktop-only skipped on mobile): `cd montaj/e2e && npm test` (needs local Postgres on :54329)
+- e2e: **38 cases, 37 passed, 1 skipped** (19 tests × mobile Pixel 7 + desktop 1440; the keyboard test is desktop-only): `cd montaj/e2e && npm test` (needs local Postgres on :54329)
 - server: **22 passed** (`cd montaj/server && npm test`)
 - axe (WCAG 2.1 A/AA, serious + critical): 0 on S01–S06, S08, S15, S16, S18
 - manual cases (bot in a real chat, Payme/Click sandboxes, Login Widget, real STT): **not run**: need the owner's keys
