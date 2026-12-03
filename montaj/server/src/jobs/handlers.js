@@ -11,6 +11,7 @@ import { segment } from '../stt/segment.js'
 import { suggestClips, clipSegments } from '../services/clips.js'
 import { followSpeaker } from '../render/reframe.js'
 import { analyseReference, settingsFrom } from '../render/reference.js'
+import { planCards } from '../ai/explainer.js'
 import { normalize, extractAudio, renderStyle, musicPathFor, mapTime, probe } from '../render/ffmpeg.js'
 import { toSrt } from '../services/srt.js'
 import { failAndRefund } from '../services/montages.js'
@@ -149,7 +150,9 @@ export async function renderJob({ montageId }) {
       const out = path.join(dir, `out-${k}.mp4`)
       if (clip && !segs.some((x) => !x.cut)) throw new Error(`clip ${clip.i + 1} has no speech left`)
       // a clip seeks close to its start instead of decoding the long source from the beginning
-      const { durationMs, ranges } = await renderStyle({ ...base, out, segments: segs, seekMs: clip ? Math.max(0, clip.start_ms - 2000) : 0,
+      // explainer style: the key moments become white cards (planned from the approved text)
+      const cards = m.style_config?.explainer ? await planCards(segs) : []
+      const { durationMs, ranges } = await renderStyle({ ...base, out, segments: segs, cards, seekMs: clip ? Math.max(0, clip.start_ms - 2000) : 0,
         onProgress: (p) => setPlan(montageId, { progress: Math.floor((k * 100 + p) / clips.length), stage: clips.length > 1 ? `${k + 1}/${clips.length}-klip` : stage(p) }).catch(() => {}) })
       const name = clip ? `klip-${clip.i + 1}` : 'montaj'
       const outKey = `u/${m.user_id}/m/${montageId}/${name}.mp4`

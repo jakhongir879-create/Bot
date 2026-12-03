@@ -46,3 +46,13 @@ test('caption look, position and size change the ASS style', async () => {
   assert.match(loud, /SALOM/)
   assert.ok(!/SALOM/.test(buildAss({ segments: segs, ranges: keepRanges(segs, 2000), aspect: '9:16' })))
 })
+
+test('explainer rules: steps become cards with a step label, the step words cut from the headline, ≥6 s apart', async () => {
+  const { planByRules } = await import('../src/ai/explainer.js')
+  const seg = (text, s, e) => ({ start_ms: s, end_ms: e, text })
+  const cards = planByRules([seg('Salom, bugun uchta narsa', 0, 2500), seg('Birinchi qadam: mijozingizni aniq biling', 3000, 6000),
+    seg('Ikkinchi qadam darhol kelsa ham', 7000, 9000) /* too soon after the first card: skipped */, seg('Ikkinchisi, narxni ochiq yozing', 12500, 15500),
+    seg('Buni ko\'pchilik unutadi va mijozni yo\'qotadi', 16000, 21000), seg('Uchinchi qadam natijani tekshiring', 22000, 25500)])
+  assert.deepEqual(cards.map((c) => [c.label, c.headline, c.icon]), [
+    ['1-qadam', 'mijozingizni aniq biling', 'users'], ['2-qadam', 'narxni ochiq yozing', 'wallet'], ['3-qadam', 'natijani tekshiring', 'target']])
+})

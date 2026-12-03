@@ -1,7 +1,7 @@
 import { test, expect, API } from '../fixtures.js'
 
 // Latin words allowed on a Russian screen: brands, style names, formats, the test user's name and file names.
-const ALLOWED = /^(Sozla|Telegram|YouTube|Instagram|TikTok|Shorts|Reels|reels|Payme|Click|Uzum|Sof|Sarlavha|Dars|MP4|MOV|srt|B-roll|AI|Sinov|clip|UZ|RU|Ko'pchilik|reklamaga|sarflashdan|oldin|bitta|narsani|tekshirmaydi|Bugun|shu|xatoni|qanday|chetlab|o'tishni|ko'rsataman|Izohda|reja|deb|yozing|pul|ee|har|bir|so'z|KATTA|HOOK|qism|Mavzu)$/ // + caption samples on style cards: Uzbek on purpose
+const ALLOWED = /^(Sozla|Telegram|YouTube|Instagram|TikTok|Shorts|Reels|reels|Payme|Click|Uzum|Sof|Sarlavha|Dars|Tushuntir|qadam|MP4|MOV|srt|B-roll|AI|Sinov|clip|UZ|RU|Ko'pchilik|reklamaga|sarflashdan|oldin|bitta|narsani|tekshirmaydi|Bugun|shu|xatoni|qanday|chetlab|o'tishni|ko'rsataman|Izohda|reja|deb|yozing|pul|ee|har|bir|so'z|KATTA|HOOK|qism|Mavzu)$/ // + caption samples on style cards: Uzbek on purpose
 function leftovers(text) {
   return [...new Set((text.match(/[A-Za-z][A-Za-z'’]{3,}/g) ?? []).filter((w) => !ALLOWED.test(w)))]
 }

@@ -48,7 +48,7 @@ test('auth: webapp + widget sign in, bad hash is 401, /me needs a session', asyn
 
 test('core loop: create -> upload -> uploaded -> approve charges once', async () => {
   const c = await login(1001)
-  assert.equal((await c.get('/styles?type=reels')).body.length, 2)
+  assert.equal((await c.get('/styles?type=reels')).body.length, 3) // sof, sarlavha, tushuntir
   // no credits yet: create is allowed, approve is not
   const m = await c.post('/montages', { styleId: 'sof', parts: [{ mime: 'video/mp4', size: 11, name: 'mening video.mp4' }] })
   assert.equal(m.status, 201, JSON.stringify(m.body))

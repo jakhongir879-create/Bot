@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { forScript } from '../services/translit.js'
+import { ICON_DIR, ICONS } from './icons.js'
 
 export function run(bin, args, { onLine } = {}) {
   return new Promise((resolve, reject) => {
@@ -176,7 +177,7 @@ export function buildAss({ segments, ranges, aspect, size, captions = true, hook
 }
 
 /** Cuts + captions + loudness. onProgress(0..100). */
-export async function renderStyle({ src, segments, style, aspect, out, workdir, musicPath, onProgress, script = 'latin', caption, reframe, seekMs = 0 }) {
+export async function renderStyle({ src, segments, style, aspect, out, workdir, musicPath, onProgress, script = 'latin', caption, reframe, seekMs = 0, cards = [] }) {
   const info = await probe(src)
   // "cuts: false" (subtitles only): keep the whole video
   const ranges = style.config?.cuts === false ? [[0, info.durationMs]] : keepRanges(segments, info.durationMs, 60)
@@ -203,9 +204,41 @@ export async function renderStyle({ src, segments, style, aspect, out, workdir, 
     f.push(`[0:a]atrim=start=${(a - seek) / 1000}:end=${(b - seek) / 1000},asetpts=PTS-STARTPTS,afade=t=in:d=0.02,afade=t=out:st=${Math.max(0, (b - a) / 1000 - 0.02)}:d=0.02[a${i}]`)
   })
   f.push(`${ranges.map((_, i) => `[v${i}][a${i}]`).join('')}concat=n=${ranges.length}:v=1:a=1[vc][ac]`)
-  f.push(`[vc]ass=${assPath.replace(/:/g, '\\:')}[v]`)
   // input seek (fast, keyframe-accurate then decoded to exact time): trims are relative to the seek point
   const args = ['-y', '-v', 'error', ...(seek ? ['-ss', String(seek / 1000)] : []), '-i', src, ...(musicPath ? ['-stream_loop', '-1', '-i', musicPath] : [])]
+  // explainer cards: at chosen moments a white card (speaker in a round window, icon, yellow label, headline)
+  const shown = cards.map((c) => ({ ...c, a: mapTime(ranges, c.start_ms) })).filter((c) => c.a !== null)
+    .map((c) => ({ ...c, b: mapTime(ranges, c.end_ms) ?? c.a + (c.end_ms - c.start_ms) }))
+  let vin = 'vc'
+  if (shown.length) {
+    const sec = (ms) => (ms / 1000).toFixed(3)
+    const F = Math.round(W * 0.36 / 2) * 2, fy = Math.round(H * 0.12), I = Math.round(W * 0.26 / 2) * 2, iy = fy + F + Math.round(H * 0.035)
+    f.push('[vc]split=2[vmain][vface]',
+      // the round window: a big square from the upper middle of the frame, where a talking head is (close-ups too)
+      `[vface]crop=w='min(iw,ih)*0.8':h='min(iw,ih)*0.8':x='(iw-min(iw,ih)*0.8)/2':y='ih*0.08',scale=${F}:${F},format=yuva420p,` +
+      `geq=lum='p(X,Y)':cb='p(X,Y)':cr='p(X,Y)':a='if(lt(hypot(X-${F / 2},Y-${F / 2}),${F / 2 - 2}),255,0)'[face]`,
+      `color=c=0xF4F4F2:s=${W}x${H}:r=30:d=${sec(total)}[wbg]`,
+      `[wbg][face]overlay=(W-w)/2:${fy}:shortest=1[card0]`)
+    let idx = 1 + (musicPath ? 1 : 0)
+    shown.forEach((c, k) => {
+      args.push('-loop', '1', '-t', sec(total), '-i', path.join(ICON_DIR, `${ICONS.includes(c.icon) ? c.icon : 'sparkles'}.png`))
+      f.push(`[${idx}:v]scale=${I}:${I},format=rgba[ic${k}]`, `[card${k}][ic${k}]overlay=(W-w)/2:${iy}:enable='between(t,${sec(c.a)},${sec(c.b)})'[card${k + 1}]`)
+      idx++
+    })
+    f.push(`[vmain][card${shown.length}]overlay=0:0:enable='${shown.map((c) => `between(t,${sec(c.a)},${sec(c.b)})`).join('+')}'[vcard]`)
+    const cardsAss = `${workdir}/cards.ass`
+    const ty = iy + I + Math.round(H * 0.03)
+    const ev = (c, st, text, y) => `Dialogue: 0,${assTime(c.a)},${assTime(c.b)},${st},,0,0,0,,{\\pos(${W / 2},${y})\\fad(150,150)}${esc(forScript(text, script))}`
+    await writeFile(cardsAss, ['[Script Info]', 'ScriptType: v4.00+', `PlayResX: ${W}`, `PlayResY: ${H}`, 'WrapStyle: 0', 'ScaledBorderAndShadow: yes', '', '[V4+ Styles]',
+      'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
+      `Style: Label,Inter,${Math.round(W * 0.046)},&H00141414,&H00141414,&H003BD4FF,&H003BD4FF,-1,0,0,0,100,100,0,0,3,${Math.round(W * 0.012)},0,8,90,90,0,1`,
+      `Style: Head,Inter,${Math.round(W * 0.062)},&H00141414,&H00141414,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,8,110,110,0,1`,
+      '', '[Events]', 'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
+      ...shown.flatMap((c) => [ev(c, 'Label', c.label, ty), ev(c, 'Head', c.headline, ty + Math.round(W * 0.09))]), ''].join('\n'))
+    f.push(`[vcard]ass=${cardsAss.replace(/:/g, '\\:')}[vtext]`)
+    vin = 'vtext'
+  }
+  f.push(`[${vin}]ass=${assPath.replace(/:/g, '\\:')}[v]`)
   const ambient = style.config?.ambient_db // vlog: the clips' own sound stays quietly under the music
   if (musicPath && ambient != null) {
     const end = total / 1000

@@ -14,6 +14,8 @@ export const STYLES = [
     about: "Uzun suhbatdan eng yaxshi 20–60 soniyalik lavhalar: har biri alohida vertikal reels, subtitr va musiqa bilan." },
   { id: 'sof', type: 'reels', name: 'Sof', cost: 35, preview: 'har bir so\'z', voice: false, aspect: '9:16',
     about: 'Pauzalar kesiladi, har bir so\'z o\'z vaqtida chiqadi, ostida sokin musiqa.' },
+  { id: 'tushuntir', type: 'reels', name: 'Tushuntir', cost: 55, preview: '1-qadam', voice: false, aspect: '9:16',
+    about: "Muhim joylarda oq karta: yumaloq oynada siz, katta belgi, sariq yorliq va sarlavha. Qadam-baqadam tushuntirishlar uchun." },
   { id: 'sarlavha', type: 'reels', name: 'Sarlavha', cost: 45, preview: 'KATTA HOOK', voice: false, aspect: '9:16',
     about: 'Birinchi 3 soniyada gapingiz katta sarlavha bo\'ladi, muhim so\'zlarda yaqinlashish, mos B-roll.' },
   { id: 'dars', type: 'youtube', name: 'Dars', cost: 15, preview: '1-qism · Mavzu', voice: true, aspect: '16:9',
