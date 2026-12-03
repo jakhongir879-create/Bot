@@ -16,7 +16,7 @@ import { notifyUser, sendReceipt, sendAdmin } from './notify.js'
 import { alertAdmins } from '../queue.js'
 
 const MAX_ATTEMPTS = 2
-const MAX_SOURCE_MS = { reels: 3 * 60_000, youtube: 30 * 60_000 }
+const MAX_SOURCE_MS = { reels: 3 * 60_000, youtube: 30 * 60_000, subtitle: 30 * 60_000 }
 const withDir = async (fn) => {
   const dir = await mkdtemp(path.join(tmpdir(), 'montaj-'))
   try { return await fn(dir) } finally { await rm(dir, { recursive: true, force: true }) }

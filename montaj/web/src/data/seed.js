@@ -3,7 +3,7 @@ export const TYPES = [
   { id: 'reels', icon: 'Smartphone', title: 'Reels', hint: 'Instagram, TikTok, Shorts uchun tik video', from: 35 },
   { id: 'youtube', icon: 'MonitorPlay', title: 'YouTube dars', hint: 'Gorizontal 16:9 dars va qo\'llanma', from: 15 },
   { id: 'podcast', icon: 'Mic', title: 'Podkastdan kliplar', hint: 'Uzun suhbatdan qisqa lavhalar', disabled: true },
-  { id: 'subtitle', icon: 'Captions', title: 'Faqat subtitr', hint: 'Video kesilmaydi, ustiga matn tushadi', disabled: true },
+  { id: 'subtitle', icon: 'Captions', title: 'Faqat subtitr', hint: 'Video kesilmaydi, ustiga matn tushadi', from: 3 },
   { id: 'blog', icon: 'Clapperboard', title: 'Vlog', hint: 'Sayohat va kundalik videolar', disabled: true },
 ]
 
@@ -14,6 +14,8 @@ export const STYLES = [
     about: 'Birinchi 3 soniyada gapingiz katta sarlavha bo\'ladi, muhim so\'zlarda yaqinlashish, mos B-roll.' },
   { id: 'dars', type: 'youtube', name: 'Dars', cost: 15, preview: '1-qism · Mavzu', voice: true, aspect: '16:9',
     about: 'Subtitrsiz toza dars: xato va pauzalar kesiladi, bo\'limlar orasida sarlavha kartasi.' },
+  { id: 'subtitr', type: 'subtitle', name: 'Subtitr', cost: 3, cost_unit: 'minute', preview: 'har bir so\'z', voice: false, aspect: '9:16',
+    about: 'Video kesilmaydi: ustiga so\'zma-so\'z o\'zbekcha subtitr qo\'yiladi, o\'lchami o\'zgarmaydi.' },
 ]
 
 export const PACKAGES = [

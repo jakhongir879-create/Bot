@@ -47,9 +47,9 @@ export function createBot() {
     }
     const voice = !!ctx.message.voice
     pending.set(ctx.from.id, { fileId: v.file_id, mime, size: v.file_size ?? 1, name: v.file_name ?? (voice ? 'ovozli xabar' : 'video'), voice })
-    const styles = (await q(`select slug, name, credit_cost from styles where is_active ${voice ? 'and supports_voice' : ''} order by sort`)).rows
+    const styles = (await q(`select slug, name, credit_cost, cost_unit from styles where is_active ${voice ? 'and supports_voice' : ''} order by sort`)).rows
     const kb = new InlineKeyboard()
-    styles.forEach((s, i) => { if (i) kb.row(); kb.text(`${s.name} · ${s.credit_cost} ⚡`, `st:${s.slug}`) })
+    styles.forEach((s, i) => { if (i) kb.row(); kb.text(`${t(s.name)} · ${s.credit_cost} ⚡${s.cost_unit === 'minute' ? t('/daq') : ''}`, `st:${s.slug}`) })
     await ctx.reply(t('Qaysi uslubda montaj qilay?'), { reply_markup: kb })
   })
 

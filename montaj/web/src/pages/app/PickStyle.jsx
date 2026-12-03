@@ -26,7 +26,7 @@ export default function PickStyle() {
           <StyleCardGroup label="Uslub" items={styles} value={style} onChange={setStyle} />
           {chosen && (
             <div className="mt-5 rounded-lg bg-surface p-4">
-              <p className="flex items-center gap-2 font-semibold">{chosen.name} <CreditBadge value={chosen.cost} /></p>
+              <p className="flex items-center gap-2 font-semibold">{t(chosen.name)} <CreditBadge value={chosen.cost} />{chosen.cost_unit === 'minute' && <span className="text-sm font-normal text-text-muted">{t('har daqiqa uchun')}</span>}</p>
               <p className="mt-1 text-sm text-text-muted">{t(chosen.about)}</p>
               {me && me.balance < chosen.cost && <p className="mt-2 text-sm text-danger">{t("Balansingiz {n} kredit. Montajdan oldin to'ldirasiz, yuklashni hozir boshlayvering.", { n: me.balance })}</p>}
             </div>

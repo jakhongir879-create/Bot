@@ -119,6 +119,28 @@ test('review fixes: a transcribe failure does not use up the render retry; a tim
   assert.equal((await c.get('/me')).body.balance, 150, 'refunded once')
 })
 
+test('subtitles only: no cuts, original landscape size kept, priced per started minute', { timeout: 180_000 }, async () => {
+  const c = await login(9005); await buy(c)
+  const wide = path.join(path.dirname(video), 'wide.mp4') // 8 s, 1280x720
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=1280x720:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=300',
+    '-t', '8', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-shortest', wide])
+  const bytes = readFileSync(wide)
+  const m = await c.post('/montages', { styleId: 'subtitr', parts: [{ mime: 'video/mp4', size: bytes.length, name: 'dars.mp4' }] })
+  assert.equal(m.status, 201, JSON.stringify(m.body))
+  await fetch(m.body.uploads[0].url, { method: 'PUT', body: bytes })
+  await c.post(`/montages/${m.body.id}/uploaded`)
+  await transcribeJob({ montageId: m.body.id })
+  const before = (await c.get(`/montages/${m.body.id}`)).body
+  assert.equal(before.cost, 3, '8 s = 1 started minute × 3'); assert.equal(before.costUnit, 'minute')
+  await c.post(`/montages/${m.body.id}/approve`)
+  assert.equal((await c.get('/me')).body.balance, 147)
+  await renderJob({ montageId: m.body.id })
+  const row = (await pool.query('select output_key, duration_ms from montages where id=$1', [m.body.id])).rows[0]
+  const out = await probe(storage.file(row.output_key))
+  assert.deepEqual([out.width, out.height], [1280, 720])
+  assert.ok(Math.abs(out.durationMs - row.duration_ms) < 150, `not cut: ${out.durationMs} vs ${row.duration_ms}`)
+})
+
 test('credits expire after 30 days; the soonest-expiring lot is used first', async () => {
   const c = await login(9003); await buy(c); await buy(c)
   const uid = (await pool.query('select id from users where telegram_id=9003')).rows[0].id

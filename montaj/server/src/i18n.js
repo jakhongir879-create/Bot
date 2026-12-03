@@ -29,6 +29,7 @@ const RU = {
   "Hisobingizga {n} ⚡ qo'shildi, {date} gacha amal qiladi.": 'Начислено {n} ⚡, действуют до {date}.', "Hisobingizga {n} ⚡ qo'shildi.": 'Начислено {n} ⚡.',
   "To'lov raqami: {id}": 'Номер платежа: {id}', 'Yangi montaj': 'Новый монтаж',
   "🎁 Hisobingizga {n} ⚡ qo'shildi. Balans: {b} ⚡": '🎁 Вам начислено {n} ⚡. Баланс: {b} ⚡',
+  '/daq': '/мин', 'Subtitr': 'Субтитры',
   'Sinov': 'Пробный', 'Bloger': 'Блогер', 'Biznes': 'Бизнес', 'Agentlik': 'Агентство',
   // errors coming from the montage service (their Uzbek text is the key)
   'Bir vaqtda 3 tagacha montaj. Birortasi tugashini kuting.': 'Не больше 3 монтажей одновременно. Дождитесь, пока один закончится.',

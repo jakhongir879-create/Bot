@@ -3,7 +3,7 @@ Kirish: Telegram orqali (bot / Mini App),auth,must,yes,yes,"asosiy kanal; bitta 
 Kirish: telefon raqam + SMS kod,auth,should,yes,no,SMS provayder kerak (Eskiz/PlayMobile)
 Kirish: Apple / Google,auth,could,yes,no,mobil ilovalar bilan birga
 Bitta hisob va balans hamma platformada,auth,must,yes,yes,"Telegram user_id asosiy kalit | users.telegram_id is the account for bot, Mini App and web"
-Montaj turini tanlash (Reels / YouTube / Blog / Podkast / Subtitr),montaj,must,yes,partial,"S03 done; Reels+YouTube active, rest 'coming soon'"
+Montaj turini tanlash (Reels / YouTube / Blog / Podkast / Subtitr),montaj,must,yes,partial,"S03 done; Reels, YouTube and Subtitles-only active; podcast and vlog 'coming soon'"
 Stil tanlash (har stilning narxi va namunasi bilan),montaj,must,yes,partial,stillar o'zimizniki bo'ladi; ularniki emas | S04 done with 3 own styles; sample videos not rendered yet
 Video yuklash (MP4/MOV 3 daqiqagacha),upload,must,yes,yes,"Telegram bot fayl limiti 20 MB (Bot API) — katta fayl uchun veb yuklash yoki local Bot API server | presigned R2 PUT (local driver in dev); server re-checks size, type and length with ffprobe"
 Ovozli xabardan montaj (yuzsiz stillar),upload,should,yes,partial,API + bot accept voice for voice styles (Dars); web upload is video-only
@@ -23,7 +23,7 @@ Navbat (queue) va paketga qarab ustuvorlik,backend,must,yes,yes,render ish navba
 Cheklovlar: 3 ta parallel montaj; 24 soatda 20 video,backend,should,yes,yes,3-active limit in fake API; 24h limit in backend | race-free per user (advisory lock); tested
 Har reelsga 1 bepul tuzatish,montaj,should,yes,yes,"re-edit: reopens the text (fix words, restore cuts), re-renders; first approved re-edit free, then 10; charged only on approval (tested)"
 Studio: tayyor videoda matn/rang/shrift/musiqani o'zgartirish,editor,should,yes,no,
-Subtitr muharriri (20+ uslub; matn/shrift/rang/joy),editor,should,yes,no,
+Subtitr muharriri (20+ uslub; matn/shrift/rang/joy),editor,should,yes,partial,"Subtitles-only type: no cuts, original size, 3⚡/started minute, Latin/Cyrillic (tested) | per-caption font/colour/position editor not built"
 Editor: kesish / maska / snapping / matn,editor,could,yes,no,katta ish — keyinroq
 .srt yuklab olish,editor,should,yes,yes,oson | server-generated from the approved text
 Podkastdan lavhalarni avtomatik topish va 9:16 kesish,ai,should,yes,no,LLM bilan lavha tanlash + yuzni kadrlash

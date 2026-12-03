@@ -9,18 +9,24 @@ export const LIMITS = { active: 3, perDay: 20, maxBytes: 500 * 1024 * 1024 }
 const ACTIVE = `('uploading','transcribing','awaiting_approval','queued','rendering')`
 const EXT = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a' }
 
+/** Price of a montage: per video, or per started minute of the source (subtitles only). */
+export function priceOf(cost, unit, durationMs) {
+  if (unit !== 'minute') return cost
+  return cost * Math.max(1, Math.ceil((durationMs ?? 0) / 60_000))
+}
+
 export function toPublic(m) {
   if (!m) return m
   return {
     id: m.id, status: m.status, title: m.title, styleId: m.style_id, styleSlug: m.style_slug, styleName: m.style_name,
-    type: m.type_code, cost: m.credit_cost ?? m.style_cost, charged: m.credits_charged, transcript: m.transcript,
+    type: m.type_code, cost: m.credit_cost ?? priceOf(m.style_cost, m.cost_unit, m.duration_ms), costUnit: m.cost_unit, charged: m.credits_charged, transcript: m.transcript,
     progress: m.progress ?? null, stage: m.stage ?? null, error: m.status === 'failed' ? 'Montaj chiqmadi, kredit qaytarildi' : null,
     fixOf: m.fix_of, createdAt: m.created_at, approvedAt: m.approved_at, durationMs: m.duration_ms, parts: m.parts_count ?? undefined,
     finishedAt: m.finished_at, expiresAt: m.expires_at, hasOutput: !!m.output_key, hasSrt: !!m.srt_key, script: m.edit_plan?.script ?? 'latin',
   }
 }
 
-const SELECT = `select m.*, s.slug as style_slug, s.name as style_name, s.credit_cost as style_cost, s.type_code,
+const SELECT = `select m.*, s.slug as style_slug, s.name as style_name, s.credit_cost as style_cost, s.cost_unit, s.type_code,
                        m.edit_plan->>'title' as title, (m.edit_plan->>'progress')::int as progress, m.edit_plan->>'stage' as stage
                 from montages m join styles s on s.id = m.style_id`
 
@@ -97,11 +103,12 @@ export async function saveTranscript(userId, id, transcript) {
 /** Charges credits and queues the render. Idempotent: a second call returns the montage unchanged. */
 export async function approve(userId, id) {
   const res = await tx(async (c) => {
-    const m = (await c.query(`select m.*, s.credit_cost from montages m join styles s on s.id=m.style_id
+    const m = (await c.query(`select m.*, s.credit_cost, s.cost_unit from montages m join styles s on s.id=m.style_id
                               where m.id=$1 and m.user_id=$2 for update of m`, [id, userId])).rows[0]
     if (!m) throw notFound('Montaj topilmadi')
     if (m.status !== 'awaiting_approval') return { queued: false }
     const { priority } = await credits.balance(c, userId)
+    m.credit_cost = priceOf(m.credit_cost, m.cost_unit, m.duration_ms)
     if (m.fix_of) {
       await c.query('select id from montages where id=$1 for update', [m.fix_of]) // serialise re-edits of one video
       m.credit_cost = await fixPrice(c, m.fix_of, id)

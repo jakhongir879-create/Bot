@@ -41,11 +41,21 @@ export const VOICE_CLEAN = HAS_RNNOISE
   : 'highpass=f=80,afftdn=nr=12:nf=-35:tn=1'
 
 /** Parts (video or voice) -> one normalised source: target size, 30 fps, 48 kHz stereo. */
+/** Output size: a fixed aspect, or 'original' = the first video's display size (even, long side ≤ 1920). */
+export function sizeFor(aspect, info) {
+  if (SIZE[aspect]) return SIZE[aspect]
+  let w = info?.width || 1080, h = info?.height || 1920
+  if (Math.abs(info?.rotation ?? 0) % 180 === 90) [w, h] = [h, w]
+  const k = Math.min(1, 1920 / Math.max(w, h))
+  const even = (x) => Math.max(2, Math.round((x * k) / 2) * 2)
+  return [even(w), even(h)]
+}
+
 export async function normalize(parts, out, aspect) {
-  const [W, H] = SIZE[aspect]
   const args = ['-y', '-v', 'error']
   const infos = []
   for (const p of parts) { infos.push(await probe(p)); args.push('-i', p) }
+  const [W, H] = sizeFor(aspect, infos.find((x) => x.hasVideo))
   const f = []
   let idx = parts.length
   infos.forEach((info, i) => {
@@ -95,16 +105,20 @@ const assTime = (ms) => {
 const esc = (s) => s.replace(/[{}\\]/g, '').replace(/\n/g, ' ')
 const HIGHLIGHT = '&H003BD4FF' // warm yellow (ASS is &HAABBGGRR)
 
-export function buildAss({ segments, ranges, aspect, captions = true, hook = null, script = 'latin' }) {
+export function buildAss({ segments, ranges, aspect, size, captions = true, hook = null, script = 'latin' }) {
   const tx = (t) => esc(forScript(t, script))
-  const [W, H] = SIZE[aspect]
+  const [W, H] = size ?? SIZE[aspect]
+  const tall = H > W
+  // caption size and position scale with the frame (1080×1920 → 68 px, 420 px above the bottom for the platform UI)
+  const capSize = Math.round(tall ? W * 0.063 : H * 0.05), capMargin = Math.round(tall ? H * 0.22 : H * 0.083)
+  const hookSize = Math.round(tall ? W * 0.085 : H * 0.067), hookMargin = Math.round(tall ? H * 0.135 : H * 0.11)
   const lines = [
     '[Script Info]', 'ScriptType: v4.00+', `PlayResX: ${W}`, `PlayResY: ${H}`, 'WrapStyle: 0', 'ScaledBorderAndShadow: yes', '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
     // bottom captions above the platform UI safe zone (380 px)
-    `Style: Cap,Inter,${aspect === '9:16' ? 68 : 54},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,6,0,2,80,80,${aspect === '9:16' ? 420 : 90},1`,
-    `Style: Hook,Inter,${aspect === '9:16' ? 92 : 72},&H00FFFFFF,&H00FFFFFF,&H00141210,&HC8141210,-1,0,0,0,100,100,0,0,3,24,0,8,90,90,${aspect === '9:16' ? 260 : 120},1`,
+    `Style: Cap,Inter,${capSize},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,${Math.max(2, Math.round(capSize / 11))},0,2,80,80,${capMargin},1`,
+    `Style: Hook,Inter,${hookSize},&H00FFFFFF,&H00FFFFFF,&H00141210,&HC8141210,-1,0,0,0,100,100,0,0,3,24,0,8,90,90,${hookMargin},1`,
     '', '[Events]', 'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
   ]
   if (captions) {
@@ -138,14 +152,16 @@ export function buildAss({ segments, ranges, aspect, captions = true, hook = nul
 /** Cuts + captions + loudness. onProgress(0..100). */
 export async function renderStyle({ src, segments, style, aspect, out, workdir, musicPath, onProgress, script = 'latin' }) {
   const info = await probe(src)
-  const ranges = keepRanges(segments, info.durationMs, 60)
+  // "cuts: false" (subtitles only): keep the whole video
+  const ranges = style.config?.cuts === false ? [[0, info.durationMs]] : keepRanges(segments, info.durationMs, 60)
+  const size = sizeFor(aspect, info)
   const total = ranges.reduce((s, [a, b]) => s + (b - a), 0)
   const captions = style.config?.captions !== false && style.slug !== 'dars'
   const clean = style.config?.denoise === false ? '' : `${VOICE_CLEAN},`
   const firstSpoken = segments.find((s) => !s.cut)?.text ?? ''
   const hook = style.slug === 'sarlavha' ? firstSpoken.split(/\s+/).slice(0, 7).join(' ') : null
   const assPath = `${workdir}/captions.ass`
-  await writeFile(assPath, buildAss({ segments, ranges, aspect, captions, hook, script }))
+  await writeFile(assPath, buildAss({ segments, ranges, aspect, size, captions, hook, script }))
 
   const f = []
   ranges.forEach(([a, b], i) => {
