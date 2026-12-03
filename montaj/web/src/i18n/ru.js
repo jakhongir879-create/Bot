@@ -53,6 +53,12 @@ export default {
   'Birinchi gapdan asosiy fikrni ayting: salomlashish shart emas.': 'Главную мысль — с первой фразы, приветствие не нужно.',
   "Mikrofon yaqin bo'lsa, subtitr aniqroq chiqadi.": 'Чем ближе микрофон, тем точнее субтитры.',
 
+  'Qanday yuklaysiz?': 'Как загрузить?', 'Bitta video': 'Одно видео', 'Qismlar bilan': 'По частям',
+  "Hook, asosiy qism va CTA alohida yozilgan bo'lsa, hammasini tanlang: ketma-ket ulab bitta reels qilamiz.": 'Если хук, основная часть и призыв к действию записаны отдельно, выберите все — склеим их в один reels.',
+  'Hook (boshlanishi)': 'Хук (начало)', 'Asosiy qism': 'Основная часть', 'CTA (yakuni)': 'CTA (концовка)', 'ixtiyoriy': 'необязательно', 'majburiy': 'обязательно',
+  'Tanlanmagan': 'Не выбрано', 'Olib tashlash: {part}': 'Убрать: {part}', 'Jami: {n} s': 'Всего: {n} с', 'Yuklash': 'Загрузить', 'Asosiy qismni tanlang.': 'Выберите основную часть.',
+  "Qismlar jami {n} daqiqa. Reels uchun 3 daqiqagacha bo'lishi kerak.": 'Части вместе длятся {n} мин. Для Reels — не больше 3 минут.', '{n} ta qism': 'Частей: {n}',
+
   // S06 text
   'Matnni tekshiring': 'Проверьте текст',
   "Subtitr va ekrandagi yozuvlar shu matndan olinadi. Xato so'zni tuzating, kesilgan bo'lakni kerak bo'lsa qaytaring.": 'Субтитры и надписи на экране берутся из этого текста. Исправьте неверные слова, при необходимости верните вырезанный фрагмент.',

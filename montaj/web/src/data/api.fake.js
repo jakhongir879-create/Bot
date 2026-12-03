@@ -52,7 +52,8 @@ export async function listPackages() { await wait(80); return PACKAGES }
 const LIMIT_ACTIVE = 3
 const isActive = (m) => ['uploading', 'transcribing', 'awaiting_approval', 'queued', 'rendering'].includes(m.status)
 
-export async function createMontage({ styleId, file }) {
+export async function createMontage({ styleId, file, files }) {
+  file ??= (files.find((x) => x.role === 'main') ?? files[0]).file
   await wait()
   needUser()
   const style = STYLES.find((s) => s.id === styleId)

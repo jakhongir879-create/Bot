@@ -15,7 +15,7 @@ export function toPublic(m) {
     id: m.id, status: m.status, title: m.title, styleId: m.style_id, styleSlug: m.style_slug, styleName: m.style_name,
     type: m.type_code, cost: m.credit_cost ?? m.style_cost, charged: m.credits_charged, transcript: m.transcript,
     progress: m.progress ?? null, stage: m.stage ?? null, error: m.status === 'failed' ? 'Montaj chiqmadi, kredit qaytarildi' : null,
-    fixOf: m.fix_of, createdAt: m.created_at, approvedAt: m.approved_at,
+    fixOf: m.fix_of, createdAt: m.created_at, approvedAt: m.approved_at, durationMs: m.duration_ms, parts: m.parts_count ?? undefined,
     finishedAt: m.finished_at, expiresAt: m.expires_at, hasOutput: !!m.output_key, hasSrt: !!m.srt_key, script: m.edit_plan?.script ?? 'latin',
   }
 }

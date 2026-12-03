@@ -70,26 +70,41 @@ const norm = (m) => m && ({
 })
 const uploads = new Map()
 
-export async function createMontage({ styleId, file, media = 'video' }) {
-  const r = await call('POST', '/montages', { styleId, title: file?.name, parts: [{ mime: file.type || 'video/mp4', size: file.size, name: file.name, media }] })
+/** One file, or parts in play order: files = [{ file, role: 'hook' | 'main' | 'cta' }]. */
+export async function createMontage({ styleId, file, files, media = 'video' }) {
+  const list = files ?? [{ file, role: 'main' }]
+  const main = list.find((x) => x.role === 'main') ?? list[0]
+  const r = await call('POST', '/montages', { styleId, title: main.file.name,
+    parts: list.map(({ file: f, role }) => ({ mime: f.type || 'video/mp4', size: f.size, name: f.name, role, media })) })
   uploads.set(r.id, r.uploads)
   return { id: r.id, status: 'uploading' }
 }
 
-export async function uploadMontageFile(id, file, onProgress, signal) {
-  const [u] = uploads.get(id) ?? []
-  if (!u) throw new ApiError('no_upload', 'Yuklash havolasi topilmadi, qaytadan boshlang')
-  await new Promise((resolve, reject) => {
+function putFile(u, file, onBytes, signal) {
+  return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest()
     x.open(u.method, u.url)
     for (const [k, v] of Object.entries(u.headers ?? {})) x.setRequestHeader(k, v)
-    x.upload.onprogress = (e) => e.lengthComputable && onProgress?.(Math.round((e.loaded / e.total) * 100))
+    x.upload.onprogress = (e) => e.lengthComputable && onBytes(e.loaded)
     x.onload = () => (x.status >= 200 && x.status < 300 ? resolve() : reject(new ApiError('upload', 'Yuklashda xato')))
     x.onerror = () => reject(new ApiError('network', 'Yuklash uzildi. Internetni tekshiring.'))
     x.onabort = () => reject(new ApiError('aborted', 'Yuklash bekor qilindi.'))
     signal?.addEventListener('abort', () => x.abort(), { once: true })
     x.send(file)
   })
+}
+
+/** Uploads the file (or the parts, same order as createMontage) with one overall progress 0..100. */
+export async function uploadMontageFile(id, fileOrFiles, onProgress, signal) {
+  const files = Array.isArray(fileOrFiles) ? fileOrFiles : [fileOrFiles]
+  const targets = uploads.get(id) ?? []
+  if (targets.length !== files.length) throw new ApiError('no_upload', 'Yuklash havolasi topilmadi, qaytadan boshlang')
+  const total = files.reduce((n, f) => n + f.size, 0) || 1
+  let done = 0
+  for (const [i, f] of files.entries()) {
+    await putFile(targets[i], f, (loaded) => onProgress?.(Math.round(((done + loaded) / total) * 100)), signal)
+    done += f.size
+  }
   uploads.delete(id)
   return norm(await call('POST', `/montages/${id}/uploaded`))
 }
