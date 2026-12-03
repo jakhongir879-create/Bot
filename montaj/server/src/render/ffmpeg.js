@@ -26,6 +26,10 @@ export async function probe(file) {
 
 export const SIZE = { '9:16': [1080, 1920], '16:9': [1920, 1080] }
 
+// Voice clean-up before loudness: cut rumble (wind, AC, handling noise) below 80 Hz, then FFT denoise that
+// tracks the noise floor (tn=1) and removes ~12 dB of steady background hiss/hum. Gentle on purpose: speech first.
+export const VOICE_CLEAN = 'highpass=f=80,afftdn=nr=12:nf=-35:tn=1'
+
 /** Parts (video or voice) -> one normalised source: target size, 30 fps, 48 kHz stereo. */
 export async function normalize(parts, out, aspect) {
   const [W, H] = SIZE[aspect]
@@ -127,6 +131,7 @@ export async function renderStyle({ src, segments, style, aspect, out, workdir, 
   const ranges = keepRanges(segments, info.durationMs, 60)
   const total = ranges.reduce((s, [a, b]) => s + (b - a), 0)
   const captions = style.config?.captions !== false && style.slug !== 'dars'
+  const clean = style.config?.denoise === false ? '' : `${VOICE_CLEAN},`
   const firstSpoken = segments.find((s) => !s.cut)?.text ?? ''
   const hook = style.slug === 'sarlavha' ? firstSpoken.split(/\s+/).slice(0, 7).join(' ') : null
   const assPath = `${workdir}/captions.ass`
@@ -142,9 +147,9 @@ export async function renderStyle({ src, segments, style, aspect, out, workdir, 
   const args = ['-y', '-v', 'error', '-i', src]
   if (musicPath) {
     args.push('-stream_loop', '-1', '-i', musicPath)
-    f.push(`[ac]loudnorm=I=-14:TP=-1.5:LRA=11[voice]`, `[1:a]volume=${style.config?.music_db ?? -24}dB,atrim=0:${total / 1000}[mus]`, `[voice][mus]amix=inputs=2:duration=first:normalize=0[a]`)
+    f.push(`[ac]${clean}loudnorm=I=-14:TP=-1.5:LRA=11[voice]`, `[1:a]volume=${style.config?.music_db ?? -24}dB,atrim=0:${total / 1000}[mus]`, `[voice][mus]amix=inputs=2:duration=first:normalize=0[a]`)
   } else {
-    f.push(`[ac]loudnorm=I=-14:TP=-1.5:LRA=11[a]`)
+    f.push(`[ac]${clean}loudnorm=I=-14:TP=-1.5:LRA=11[a]`)
   }
   args.push('-filter_complex', f.join(';'), '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21',
     '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-movflags', '+faststart', '-progress', 'pipe:1', '-nostats', out)

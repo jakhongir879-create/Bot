@@ -15,7 +15,7 @@ Sozla: Uzbek-language AI video montage (a clean-room rebuild of Montiy's feature
 
 ## Not done / known gaps (from the owner's first live test)
 1. **Real Uzbek STT never ran** (fake text in tests). Needs an ElevenLabs key (environment → Network secrets, host `api.elevenlabs.io`, header `xi-api-key`) and 3–5 real clips + what was said → `server/scripts/stt-bench.mjs`.
-2. **Voice is only levelled (loudnorm), not denoised.** Add an FFmpeg denoise step (e.g. `highpass` + `afftdn`/`arnndn`) in `server/src/render/ffmpeg.js`, behind a style option, and listen to real clips.
+2. ~~Voice not denoised~~: **done** — `VOICE_CLEAN` (highpass 80 Hz + `afftdn`) before loudnorm; test: pause noise −40.8 → −49.9 dB, voice −0.2 dB. Style option `denoise: false` turns it off. Still: listen to real clips.
 3. **"Reference video" style** (copy the look of a sample video) is not built. Montiy has it as "AI chat". Needs an LLM/vision step; not started.
 4. **The app/web buttons do not open**: the site is not deployed; in the live test `WEB_ORIGIN` was a placeholder. Deploy per `replica/deploy.md` (Neon, R2, Render, Vercel, domain).
 5. Payme/Click never run against their sandboxes; legal pages have `[..]` placeholders; music library not chosen.
