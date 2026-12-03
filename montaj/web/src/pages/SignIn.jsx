@@ -42,7 +42,7 @@ export default function SignIn() {
   return (
     <main className="grid min-h-screen place-items-center bg-surface px-4">
       <div className="w-full max-w-sm rounded-lg bg-bg p-6 shadow-pop">
-        <Link to="/" aria-label="Bosh sahifa"><Logo /></Link>
+        <Link to="/"><Logo /></Link>
         <h1 className="mt-6 text-xl font-extrabold">Kirish</h1>
         <p className="mt-1 text-sm text-text-muted">Bitta hisob: sayt, Telegram bot va ilovada balansingiz bir xil.</p>
         {err && <div className="mt-4"><Toast kind="error">{err}</Toast></div>}

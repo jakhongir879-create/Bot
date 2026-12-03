@@ -22,7 +22,7 @@ export default function History() {
             <Link to={`/app/montaj/${m.id}`} className="block rounded-lg hover:opacity-90">
               {LABEL[m.status]
                 ? <div className="flex items-center justify-between gap-3 rounded-lg bg-surface p-4"><span className="min-w-0 truncate font-semibold">{m.title} · {m.styleName}</span><span className="shrink-0 text-sm text-text-muted">{LABEL[m.status]}</span></div>
-                : <ProgressCard title={`${m.title} · ${m.styleName}`} status={m.status} progress={m.progress} stage={m.stage} queue={m.queue} />}
+                : <ProgressCard live={false} title={`${m.title} · ${m.styleName}`} status={m.status} progress={m.progress} stage={m.stage} queue={m.queue} />}
             </Link>
           </li>
         ))}

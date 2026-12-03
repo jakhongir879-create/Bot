@@ -33,6 +33,8 @@ const Env = z.object({
   CLICK_SECRET_KEY: z.string().optional(),
 
   RUN_JOBS: bool.default('true'),
+  // per IP per minute. Mobile carriers put many users behind one IP (CGNAT), so not too low.
+  AUTH_RATE_LIMIT: z.coerce.number().int().positive().default(60),
 })
 
 function load() {

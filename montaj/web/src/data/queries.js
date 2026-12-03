@@ -4,7 +4,7 @@ import * as api from './api.js'
 export const qk = { me: ['me'], types: ['types'], styles: (t) => ['styles', t], packages: ['packages'],
   montages: ['montages'], montage: (id) => ['montage', id], payments: ['payments'] }
 
-export const useMe = () => useQuery({ queryKey: qk.me, queryFn: api.getMe })
+export const useMe = () => useQuery({ queryKey: qk.me, queryFn: api.getMe, retry: 1, networkMode: 'always' }) // offline must error, not pause (bug B3)
 export const useTypes = () => useQuery({ queryKey: qk.types, queryFn: api.listTypes, staleTime: Infinity })
 export const useStyles = (type) => useQuery({ queryKey: qk.styles(type), queryFn: () => api.listStyles(type), staleTime: Infinity })
 export const usePackages = () => useQuery({ queryKey: qk.packages, queryFn: api.listPackages, staleTime: Infinity })

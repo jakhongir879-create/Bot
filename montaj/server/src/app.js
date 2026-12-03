@@ -72,7 +72,7 @@ export function createApp({ telegramWebhook } = {}) {
   app.use(loadUser)
 
   // ---- auth -----------------------------------------------------------------
-  const authLimit = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false })
+  const authLimit = rateLimit({ windowMs: 60_000, limit: config.AUTH_RATE_LIMIT, standardHeaders: 'draft-8', legacyHeaders: false })
   app.post('/auth/telegram/webapp', authLimit, ah(async (req, res) => {
     const { initData } = body(z.object({ initData: z.string().max(4096) }), req)
     const tg = verifyInitData(initData, config.TELEGRAM_BOT_TOKEN)
@@ -167,7 +167,7 @@ export function createApp({ telegramWebhook } = {}) {
 
   // ---- billing ------------------------------------------------------------------------------
   app.get('/payments', requireUser, ah(async (req, res) => res.json(await pay.listForUser(req.user.id))))
-  app.post('/payments', requireUser, rateLimit({ windowMs: 60_000, limit: 10 }), ah(async (req, res) => {
+  app.post('/payments', requireUser, rateLimit({ windowMs: 60_000, limit: 10, keyGenerator: (req) => req.user.id, standardHeaders: 'draft-8', legacyHeaders: false }), ah(async (req, res) => {
     const b = body(z.object({ packageSlug: z.string().max(40), provider: z.enum(['click', 'payme', 'uzum']) }), req)
     if (b.provider === 'uzum') throw bad('provider_soon', 'Uzum orqali to\'lov tez orada')
     const r = await pay.createPayment(req.user.id, b)

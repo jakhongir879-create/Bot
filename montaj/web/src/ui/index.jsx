@@ -43,14 +43,13 @@ export function Button({ variant = 'primary', size = 'md', loading = false, disa
 export function CreditBadge({ value, low = false, className }) {
   return (
     <span
-      aria-label={`${value} kredit`}
       className={cx(
         'inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-xs font-semibold',
         low ? 'bg-danger-soft text-danger' : 'bg-credit-soft text-credit', className,
       )}
     >
       <Zap className="size-3" aria-hidden fill="currentColor" />
-      <span aria-hidden>{value}</span>
+      {value}<span className="sr-only"> kredit</span>
     </span>
   )
 }
@@ -212,10 +211,10 @@ const STAGES = {
   queued: 'Navbatda', transcribing: 'Matnga aylantirilmoqda', rendering: 'Montaj qilinmoqda',
   done: 'Tayyor', failed: 'Montaj chiqmadi', expired: 'Muddati tugagan',
 }
-export function ProgressCard({ title, status, progress = 0, stage, queue }) {
+export function ProgressCard({ title, status, progress = 0, stage, queue, live = true }) {
   const failed = status === 'failed'
   return (
-    <div role="status" aria-live="polite" className="rounded-lg bg-surface p-4">
+    <div {...(live ? { role: 'status', 'aria-live': 'polite' } : {})} className="rounded-lg bg-surface p-4">
       <div className="flex items-center justify-between gap-3">
         <span className="min-w-0 truncate font-semibold">{title}</span>
         <span className={cx('inline-flex items-center gap-1 text-sm',

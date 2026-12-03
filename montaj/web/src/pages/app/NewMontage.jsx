@@ -27,7 +27,7 @@ export default function NewMontage() {
             <Link key={m.id} to={`/app/montaj/${m.id}`} className="block rounded-lg focus-visible:outline-2">
               {m.status === 'awaiting_approval'
                 ? <div className="rounded-lg border-2 border-accent bg-accent-soft p-4 font-semibold">{m.title} · matnni tasdiqlash kutilmoqda →</div>
-                : <ProgressCard title={`${m.title} · ${m.styleName}`} status={m.status} progress={m.progress} stage={m.stage} queue={m.queue} />}
+                : <ProgressCard live={false} title={`${m.title} · ${m.styleName}`} status={m.status} progress={m.progress} stage={m.stage} queue={m.queue} />}
             </Link>
           ))}
         </section>
