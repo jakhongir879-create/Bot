@@ -15,6 +15,14 @@ function load() {
   return { user: null, credits: 0, montages: [], payments: [] }
 }
 let db = load()
+// VITE_DEMO_CREDITS=<pack slug>: the public demo starts with that pack already paid (once per browser)
+const demoPack = PACKAGES.find((p) => p.slug === import.meta.env.VITE_DEMO_CREDITS)
+if (demoPack && !db.demoSeeded) {
+  db.credits += demoPack.credits
+  db.payments.unshift({ id: uid(), packageSlug: demoPack.slug, provider: 'click', amount: demoPack.price, status: 'paid', createdAt: Date.now() })
+  db.demoSeeded = true
+  save()
+}
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(db)) } catch { /* ignore */ }
 }
