@@ -45,3 +45,7 @@ SEO sahifalar: sohalar / hooklar / blog,marketing,could,yes,no,kontent o'zimiz y
 Montiy stillari dizayni va shriftlar to'plami,content,skip,yes,skip,ofertaning 7.4-bandi: ularniki; o'z stillarimizni yaratamiz
 Montiy musiqa kutubxonasi,content,skip,yes,skip,uchinchi shaxs litsenziyasi (7.3); o'zimiz litsenziya olamiz
 Montiy foydalanuvchilari va ambassadorlari,content,skip,yes,skip,tarmoq va hamkorlar ko'chirilmaydi
+Hech qachon kutilmagan to'lov: obunasiz; ishlatilmagan kredit 14 kun ichida qaytariladi; 90 kun amal qiladi,billing,must,no,partial,fixes.md #1: no subscription/auto-renew and price-before-charge done; refund window + 90 days to decide in /replica-launch
+"Tayyor faylni tekshirish (video+ovoz, uzunlik) va qora ekran chiqmasligi",render,must,no,no,fixes.md #3: 58 reviews about lost/broken exports
+Subtitr lotin yoki kirill o'zbekchada (tanlov); ruscha so'zlar saqlanadi,ai,should,no,no,fixes.md #4: language theme 44 reviews; Uzbek/Russian asked for
+Montaj jarayonida taxminiy tugash vaqti (ETA),montaj,could,no,no,fixes.md #6: slow processing 18 reviews

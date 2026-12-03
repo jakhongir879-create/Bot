@@ -1,0 +1,40 @@
+{
+  "_about": "Themes for AI video editing apps. English, Russian and Uzbek words (reviews come from the UZ, KZ, RU and GB App Stores). Python regex, case-insensitive.",
+  "request_patterns": [
+    "\\bi wish\\b", "\\bplease add\\b", "\\bwould be (nice|great|good|helpful)\\b", "\\bwould love\\b", "\\bno way to\\b",
+    "\\bthere'?s no (way|option)\\b", "\\b(missing|lacks|lacking)\\b", "\\bdoesn'?t (have|support|let|allow)\\b", "\\bfeature request\\b",
+    "добав(ьте|ить|ите)", "хотелось бы", "не хватает", "нет возможности", "было бы (хорошо|здорово|неплохо|удобно)", "сделайте", "верните",
+    "qo'?sh(ing|sangiz)", "bo'?lsa yaxshi"
+  ],
+  "themes": [
+    {"id": "pricing", "label": "Price, subscription, paywall", "kind": "complaint",
+     "patterns": ["expensive", "overpriced", "\\bpric(e|es|ey|ing)\\b", "paywall", "subscription", "\\bpremium\\b", "not worth", "\\bpro\\b version",
+                  "дорог", "подписк", "платн", "цен[аыу]", "деньг", "премиум", "\\bпро\\b", "qimmat", "obuna", "pullik"]},
+    {"id": "billing", "label": "Charged without asking, refunds, cancelling", "kind": "complaint",
+     "patterns": ["charged", "refund", "cancel", "auto.?renew", "\\bscam\\b", "trial",
+                  "списал", "списыва", "сняли", "возврат", "верните деньги", "отмен", "мошенн", "развод", "пробн"]},
+    {"id": "credits", "label": "Credits / limits run out", "kind": "complaint",
+     "patterns": ["credits?\\b", "\\blimit", "minutes (left|run)", "кредит", "лимит", "минут", "токен", "kredit"]},
+    {"id": "language", "label": "Language support and caption accuracy", "kind": "complaint",
+     "patterns": ["language", "accent", "transcri", "caption", "subtitle", "russian", "uzbek", "kazakh",
+                  "субтитр", "язык", "русск", "узбек", "казах", "распозна", "транскри", "o'?zbek", "\\btil\\b"]},
+    {"id": "watermark", "label": "Watermark / branding on export", "kind": "complaint",
+     "patterns": ["watermark", "logo on", "водян", "логотип", "suv belgi"]},
+    {"id": "bugs", "label": "Crashes, bugs, doesn't work", "kind": "complaint",
+     "patterns": ["crash", "\\bbug", "glitch", "freez", "doesn'?t work", "not working", "broken", "stuck",
+                  "вылет", "баг", "глюч", "завис", "не работает", "перестал", "ошибк", "сломал", "ishlamay"]},
+    {"id": "speed", "label": "Slow processing / export", "kind": "complaint",
+     "patterns": ["\\bslow", "takes (forever|so long|ages)", "loading", "processing", "долго", "медлен", "загруж", "грузит", "обработ", "sekin"]},
+    {"id": "export", "label": "Export quality and saving", "kind": "complaint",
+     "patterns": ["export", "quality", "blurry", "resolution", "\\bsave\\b", "экспорт", "качеств", "сохран", "размыт", "разрешени", "sifat"]},
+    {"id": "ai_quality", "label": "AI result is wrong or generic", "kind": "complaint",
+     "patterns": ["\\bai\\b.*(bad|wrong|terrible|useless|random)", "random clips", "cuts? (off|wrong)", "irrelevant", "нейросет", "\\bии\\b", "криво", "обрезает"]},
+    {"id": "login", "label": "Account and sign-in problems", "kind": "complaint",
+     "patterns": ["log ?in", "sign ?in", "account", "войти", "вход", "аккаунт", "регистрац", "hisob"]},
+    {"id": "support", "label": "Support doesn't answer", "kind": "complaint",
+     "patterns": ["support", "no response", "customer service", "поддержк", "не отвеча", "служб"]},
+    {"id": "ads", "label": "Ads", "kind": "complaint", "patterns": ["\\bads?\\b", "advert", "реклам", "reklama"]},
+    {"id": "praise_easy", "label": "Praise: easy and fast", "kind": "praise",
+     "patterns": ["\\beasy\\b", "simple", "fast", "time.?sav", "удобн", "просто", "быстр", "легко", "qulay", "oson", "tez"]}
+  ]
+}
