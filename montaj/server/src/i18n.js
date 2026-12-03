@@ -1,0 +1,47 @@
+// Bot and notification texts in the user's language (users.language: uz | uz_cyrl | ru | en).
+// Keys are the Uzbek (Latin) text; uz_cyrl is generated with the tested transliteration; ru is written by hand.
+import { latinToCyrillic } from './services/translit.js'
+
+const KEEP = /(\{\w+\}|Sozla|Telegram|YouTube|Instagram|TikTok|Reels|reels|Payme|Click|Uzum|MP4|MOV|MB|AI)/
+const RU = {
+  "Salom! Men videongizni montaj qilib beraman: pauza va «ee»larni kesaman, o'zbekcha subtitr va musiqa qo'yaman.":
+    'Здравствуйте! Я смонтирую ваше видео: вырежу паузы и «э-э», добавлю узбекские субтитры и музыку.',
+  "1) Videoni shu yerga yuboring (20 MB gacha) yoki ilovani oching.\n2) Matnni tekshirib tasdiqlang.\n3) Tayyor videoni oling.":
+    '1) Отправьте видео сюда (до 20 МБ) или откройте приложение.\n2) Проверьте и подтвердите текст.\n3) Получите готовое видео.',
+  '📱 Ilovani ochish': '📱 Открыть приложение', 'Balans: {n} ⚡': 'Баланс: {n} ⚡', "To'ldirish": 'Пополнить', "💳 To'ldirish": '💳 Пополнить',
+  'Faqat MP4/MOV video yoki ovozli xabar yuboring.': 'Отправьте видео MP4/MOV или голосовое сообщение.',
+  'Video 20 MB dan katta: Telegram botga bunday faylni bera olmaydi. Ilova orqali yuklang 👇': 'Видео больше 20 МБ: Telegram не передаёт ботам такие файлы. Загрузите через приложение 👇',
+  '📤 Ilovada yuklash': '📤 Загрузить в приложении', 'Qaysi uslubda montaj qilay?': 'В каком стиле смонтировать?', 'Videoni qayta yuboring': 'Отправьте видео ещё раз',
+  "⏳ Qabul qildim. Nutqni matnga aylantiryapman, bir-ikki daqiqa…": '⏳ Принято. Превращаю речь в текст, пару минут…',
+  "Xato yuz berdi, qayta urinib ko'ring.": 'Произошла ошибка, попробуйте ещё раз.', 'Montaj boshlandi': 'Монтаж начался',
+  "🎬 Montaj boshlandi. Tayyor bo'lganda shu yerga yuboraman.": '🎬 Монтаж начался. Пришлю сюда, когда будет готово.',
+  "Kredit yetarli emas. To'ldiring, keyin «Tasdiqlash»ni qayta bosing.": 'Недостаточно кредитов. Пополните баланс и снова нажмите «Подтвердить».', 'Xato': 'Ошибка',
+  'Boshlash': 'Начать', 'Balans': 'Баланс',
+  '✅ Tasdiqlash ({n} ⚡)': '✅ Подтвердить ({n} ⚡)', '✏️ Matnni tahrirlash': '✏️ Исправить текст',
+  '📝 {title} matnga aylantirildi.': '📝 {title}: речь превращена в текст.', "✂️ Kesiladigan joylar: {n} ta.": '✂️ Будет вырезано фрагментов: {n}.',
+  "Xato so'z bo'lsa, tahrirlang. Hammasi to'g'ri bo'lsa, tasdiqlang.": 'Если есть ошибки — исправьте. Если всё верно — подтвердите.',
+  '😔 {title} montaji chiqmadi.': '😔 Монтаж {title} не удался.', 'Kreditlar hisobingizga qaytarildi.': 'Кредиты возвращены на баланс.',
+  "Qayta urinib ko'ring yoki qo'llab-quvvatlashga yozing.": 'Попробуйте ещё раз или напишите в поддержку.',
+  "Video {n} daqiqa: bu tur uchun {max} daqiqagacha.": 'Видео длится {n} мин: для этого типа — до {max} мин.',
+  'Ochish': 'Открыть', '✅ {title} tayyor ({style}). Video 7 kun saqlanadi.': '✅ {title} готово ({style}). Видео хранится 7 дней.',
+  'Fayl Telegram uchun katta: ilovadan yuklab oling.': 'Файл слишком большой для Telegram: скачайте в приложении.',
+  "✅ To'lov qabul qilindi: {pkg}, {sum} so'm ({provider}).": '✅ Оплата принята: {pkg}, {sum} сум ({provider}).',
+  "Hisobingizga {n} ⚡ qo'shildi, {date} gacha amal qiladi.": 'Начислено {n} ⚡, действуют до {date}.', "Hisobingizga {n} ⚡ qo'shildi.": 'Начислено {n} ⚡.',
+  "To'lov raqami: {id}": 'Номер платежа: {id}', 'Yangi montaj': 'Новый монтаж',
+  'Sinov': 'Пробный', 'Bloger': 'Блогер', 'Biznes': 'Бизнес', 'Agentlik': 'Агентство',
+  // errors coming from the montage service (their Uzbek text is the key)
+  'Bir vaqtda 3 tagacha montaj. Birortasi tugashini kuting.': 'Не больше 3 монтажей одновременно. Дождитесь, пока один закончится.',
+  'Bir kunda 20 tagacha video. Ertaga davom eting.': 'Не больше 20 видео в сутки. Продолжите завтра.', 'Bu uslub mavjud emas': 'Такого стиля нет',
+  'Bu uslub ovozli xabar bilan ishlamaydi': 'Этот стиль не работает с голосовыми сообщениями', 'Montaj topilmadi': 'Монтаж не найден', 'Kredit yetarli emas': 'Недостаточно кредитов',
+}
+
+const fill = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '') : s)
+const cyrl = (text) => text.split(KEEP).map((part, i) => (i % 2 ? part : latinToCyrillic(part))).join('')
+
+/** tr(user.language, uzbekText, vars). Variables are filled after transliteration, so names and titles stay as typed. */
+export function tr(lang, key, vars) {
+  if (lang === 'ru') return fill(RU[key] ?? key, vars)
+  if (lang === 'uz_cyrl') return fill(cyrl(key), vars)
+  return fill(key, vars)
+}
+export const RU_KEYS = Object.keys(RU)

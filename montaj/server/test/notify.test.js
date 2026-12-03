@@ -51,3 +51,14 @@ test('admin alerts: sent to every admin; the same text is queued at most once pe
   assert.deepEqual(sent.map((s) => s.payload.chat_id).sort(), ['42', '43'])
   assert.match(sent[0].payload.text, /^⚠️ Montaj chiqmadi: test$/)
 })
+
+test('receipt in the user\'s language (Russian)', async () => {
+  const c = client(srv.base)
+  await c.post('/auth/telegram/webapp', { initData: signInitData({ auth_date: Math.floor(Date.now() / 1000), user: { id: 7002, first_name: 'Р', language_code: 'ru' } }, '123456:TEST-TOKEN') })
+  const p = (await c.post('/payments', { packageSlug: 'biznes', provider: 'click' })).body.payment
+  await c.post(`/payments/${p.id}/test-complete`)
+  sent.length = 0
+  await notifyJob({ kind: 'payment', paymentId: p.id })
+  assert.match(sent[0].payload.text, /^✅ Оплата принята: Бизнес, 399 000 сум \(Click\)\.\nНачислено 450 ⚡, действуют до \d\d\.\d\d\.\d{4}\.\nБаланс: 450 ⚡/)
+  assert.equal(sent[0].payload.reply_markup.inline_keyboard[0][0].text, 'Новый монтаж')
+})

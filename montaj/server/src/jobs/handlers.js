@@ -110,7 +110,7 @@ export async function notifyJob({ montageId, paymentId, kind, text }) {
   if (kind === 'admin') return sendAdmin(text)
   if (kind === 'payment') {
     // only for a payment that really is paid (the job may outlive a rolled-back transaction)
-    const p = await one(`select p.id, p.amount_tiyin, p.provider, k.name as package_name, u.telegram_id, l.granted as credits, l.expires_at,
+    const p = await one(`select p.id, p.amount_tiyin, p.provider, k.name as package_name, u.telegram_id, u.language, l.granted as credits, l.expires_at,
                                 (select coalesce(sum(remaining),0)::int from credit_lots x where x.user_id=p.user_id and x.kind='montage'
                                    and x.remaining>0 and (x.expires_at is null or x.expires_at>now())) as balance
                          from payments p join packages k on k.id=p.package_id join users u on u.id=p.user_id
@@ -118,7 +118,7 @@ export async function notifyJob({ montageId, paymentId, kind, text }) {
     if (p?.telegram_id) await sendReceipt(p)
     return
   }
-  const m = await one(`select m.*, u.telegram_id, s.name as style_name, s.credit_cost, m.edit_plan->>'title' as title
+  const m = await one(`select m.*, u.telegram_id, u.language, s.name as style_name, s.credit_cost, m.edit_plan->>'title' as title
                        from montages m join users u on u.id=m.user_id join styles s on s.id=m.style_id where m.id=$1`, [montageId])
   if (!m?.telegram_id || !config.TELEGRAM_BOT_TOKEN) return
   await notifyUser(m, kind)

@@ -9,6 +9,7 @@ import * as users from './services/users.js'
 import * as montages from './services/montages.js'
 import { storage } from './storage/index.js'
 import { enqueue } from './queue.js'
+import { tr } from './i18n.js'
 
 const BOT_DOWNLOAD_MAX = 20 * 1024 * 1024 // Bot API getFile limit
 const appUrl = (p = '/app') => `${config.WEB_ORIGIN}${p}`
@@ -19,41 +20,44 @@ export function createBot() {
   const me = async (ctx) => users.upsertTelegram(ctx.from, { refCode: ctx.match?.startsWith?.('ref_') ? ctx.match.slice(4) : undefined })
 
   bot.command('start', async (ctx) => {
-    await me(ctx)
+    const u = await me(ctx)
+    const t = (k, v) => tr(u.language, k, v)
     await ctx.reply(
-      'Salom! Men videongizni montaj qilib beraman: pauza va «ee»larni kesaman, o\'zbekcha subtitr va musiqa qo\'yaman.\n\n' +
-      '1) Videoni shu yerga yuboring (20 MB gacha) yoki ilovani oching.\n2) Matnni tekshirib tasdiqlang.\n3) Tayyor videoni oling.',
-      { reply_markup: new InlineKeyboard().webApp('📱 Ilovani ochish', appUrl()) })
+      t("Salom! Men videongizni montaj qilib beraman: pauza va «ee»larni kesaman, o'zbekcha subtitr va musiqa qo'yaman.") + '\n\n' +
+      t("1) Videoni shu yerga yuboring (20 MB gacha) yoki ilovani oching.\n2) Matnni tekshirib tasdiqlang.\n3) Tayyor videoni oling."),
+      { reply_markup: new InlineKeyboard().webApp(t('📱 Ilovani ochish'), appUrl()) })
   })
   bot.command('balans', async (ctx) => {
     const u = await me(ctx)
     const p = await users.publicMe(u)
-    await ctx.reply(`Balans: ${p.balance} ⚡`, { reply_markup: new InlineKeyboard().webApp('To\'ldirish', appUrl('/app/balans')) })
+    await ctx.reply(tr(u.language, 'Balans: {n} ⚡', { n: p.balance }), { reply_markup: new InlineKeyboard().webApp(tr(u.language, "To'ldirish"), appUrl('/app/balans')) })
   })
 
   bot.on(['message:video', 'message:document', 'message:voice'], async (ctx) => {
-    await me(ctx)
+    const u = await me(ctx)
+    const t = (k, v) => tr(u.language, k, v)
     const v = ctx.message.video ?? ctx.message.document ?? ctx.message.voice
     const mime = v.mime_type ?? (ctx.message.voice ? 'audio/ogg' : '')
-    if (!/^(video\/(mp4|quicktime)|audio\/ogg)$/.test(mime)) return ctx.reply('Faqat MP4/MOV video yoki ovozli xabar yuboring.')
+    if (!/^(video\/(mp4|quicktime)|audio\/ogg)$/.test(mime)) return ctx.reply(t('Faqat MP4/MOV video yoki ovozli xabar yuboring.'))
     if ((v.file_size ?? 0) > BOT_DOWNLOAD_MAX) {
-      return ctx.reply('Video 20 MB dan katta: Telegram botga bunday faylni bera olmaydi. Ilova orqali yuklang 👇',
-        { reply_markup: new InlineKeyboard().webApp('📤 Ilovada yuklash', appUrl()) })
+      return ctx.reply(t('Video 20 MB dan katta: Telegram botga bunday faylni bera olmaydi. Ilova orqali yuklang 👇'),
+        { reply_markup: new InlineKeyboard().webApp(t('📤 Ilovada yuklash'), appUrl()) })
     }
     const voice = !!ctx.message.voice
     pending.set(ctx.from.id, { fileId: v.file_id, mime, size: v.file_size ?? 1, name: v.file_name ?? (voice ? 'ovozli xabar' : 'video'), voice })
     const styles = (await q(`select slug, name, credit_cost from styles where is_active ${voice ? 'and supports_voice' : ''} order by sort`)).rows
     const kb = new InlineKeyboard()
     styles.forEach((s, i) => { if (i) kb.row(); kb.text(`${s.name} · ${s.credit_cost} ⚡`, `st:${s.slug}`) })
-    await ctx.reply('Qaysi uslubda montaj qilay?', { reply_markup: kb })
+    await ctx.reply(t('Qaysi uslubda montaj qilay?'), { reply_markup: kb })
   })
 
   bot.callbackQuery(/^st:([a-z0-9-]+)$/, async (ctx) => {
+    const u = await me(ctx)
+    const t = (k, v) => tr(u.language, k, v)
     const p = pending.get(ctx.from.id)
-    if (!p) return ctx.answerCallbackQuery({ text: 'Videoni qayta yuboring', show_alert: true })
+    if (!p) return ctx.answerCallbackQuery({ text: t('Videoni qayta yuboring'), show_alert: true })
     pending.delete(ctx.from.id)
     await ctx.answerCallbackQuery()
-    const u = await me(ctx)
     let id
     try {
       ;({ id } = await montages.create(u.id, { styleSlug: ctx.match[1], channel: 'telegram', title: p.name,
@@ -69,26 +73,27 @@ export function createBot() {
         await storage.upload(part.file_key, f, p.mime)
       } finally { await rm(dir, { recursive: true, force: true }) }
       await montages.markUploaded(u.id, id)
-      await ctx.editMessageText('⏳ Qabul qildim. Nutqni matnga aylantiryapman, bir-ikki daqiqa…')
+      await ctx.editMessageText(t('⏳ Qabul qildim. Nutqni matnga aylantiryapman, bir-ikki daqiqa…'))
     } catch (e) {
       if (id) await montages.cancel(u.id, id).catch(() => {}) // do not leave a draft that blocks the 3-active limit
-      await ctx.editMessageText(`❗️ ${e.status ? e.message : 'Xato yuz berdi, qayta urinib ko\'ring.'}`)
+      await ctx.editMessageText(`❗️ ${t(e.status ? e.message : "Xato yuz berdi, qayta urinib ko'ring.")}`)
       if (!e.status) console.error('[bot] create', e)
     }
   })
 
   bot.callbackQuery(/^ap:([0-9a-f-]{36})$/, async (ctx) => {
     const u = await me(ctx)
+    const t = (k, v) => tr(u.language, k, v)
     try {
       const m = await montages.approve(u.id, ctx.match[1])
-      await ctx.answerCallbackQuery({ text: 'Montaj boshlandi' })
+      await ctx.answerCallbackQuery({ text: t('Montaj boshlandi') })
       if (m.status === 'queued' || m.status === 'rendering') await ctx.editMessageReplyMarkup({ reply_markup: undefined }).catch(() => {})
-      await ctx.reply('🎬 Montaj boshlandi. Tayyor bo\'lganda shu yerga yuboraman.')
+      await ctx.reply(t("🎬 Montaj boshlandi. Tayyor bo'lganda shu yerga yuboraman."))
     } catch (e) {
       if (e.code === 'no_credits') {
         await ctx.answerCallbackQuery()
-        await ctx.reply('Kredit yetarli emas. To\'ldiring, keyin «Tasdiqlash»ni qayta bosing.', { reply_markup: new InlineKeyboard().webApp('💳 To\'ldirish', appUrl('/app/balans')) })
-      } else { await ctx.answerCallbackQuery({ text: e.message ?? 'Xato', show_alert: true }) }
+        await ctx.reply(t("Kredit yetarli emas. To'ldiring, keyin «Tasdiqlash»ni qayta bosing."), { reply_markup: new InlineKeyboard().webApp(t("💳 To'ldirish"), appUrl('/app/balans')) })
+      } else { await ctx.answerCallbackQuery({ text: t(e.message ?? 'Xato'), show_alert: true }) }
     }
   })
 
@@ -100,6 +105,7 @@ export async function startBot() {
   if (config.BOT_MODE === 'off') return {}
   const bot = createBot()
   await bot.api.setMyCommands([{ command: 'start', description: 'Boshlash' }, { command: 'balans', description: 'Balans' }])
+  await bot.api.setMyCommands([{ command: 'start', description: tr('ru', 'Boshlash') }, { command: 'balans', description: tr('ru', 'Balans') }], { language_code: 'ru' })
   if (config.BOT_MODE === 'webhook') {
     await bot.api.setWebhook(`${config.API_PUBLIC_URL}/webhooks/telegram`, { secret_token: config.TELEGRAM_WEBHOOK_SECRET, drop_pending_updates: false })
     return { bot, telegramWebhook: webhookCallback(bot, 'express') }

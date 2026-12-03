@@ -70,3 +70,12 @@ test('a failed Telegram download cancels the draft, so it does not block the 3-a
   const rows = (await pool.query(`select m.status from montages m join users u on u.id=m.user_id where u.telegram_id=777 and m.source_channel='telegram' and m.transcript is null`)).rows
   assert.deepEqual(rows.map((r) => r.status), ['cancelled'])
 })
+
+test('a Russian Telegram user gets the bot in Russian', async () => {
+  const ru = { id: 990, is_bot: false, first_name: 'Иван', language_code: 'ru' }
+  await bot.handleUpdate({ update_id: uid++, message: { message_id: 50, date: 0, chat: { id: 990, type: 'private' }, from: ru, text: '/start', entities: [{ type: 'bot_command', offset: 0, length: 6 }] } })
+  assert.match(last('sendMessage').text, /^Здравствуйте! Я смонтирую ваше видео/)
+  assert.equal(last('sendMessage').reply_markup.inline_keyboard[0][0].text, '📱 Открыть приложение')
+  await bot.handleUpdate({ update_id: uid++, message: { message_id: 51, date: 0, chat: { id: 990, type: 'private' }, from: ru, document: { file_id: 'd2', file_unique_id: 'd2', mime_type: 'application/pdf', file_size: 10 } } })
+  assert.equal(last('sendMessage').text, 'Отправьте видео MP4/MOV или голосовое сообщение.')
+})
