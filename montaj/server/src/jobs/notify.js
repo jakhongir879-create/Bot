@@ -6,9 +6,10 @@ import path from 'node:path'
 import { config } from '../config.js'
 import { storage } from '../storage/index.js'
 import { tr } from '../i18n.js'
+import { telegramClientOptions } from '../telegram-client.js'
 
 let api
-const tg = () => (api ??= new Api(config.TELEGRAM_BOT_TOKEN))
+const tg = () => (api ??= new Api(config.TELEGRAM_BOT_TOKEN, telegramClientOptions))
 /** Tests only: swap in an Api whose calls are intercepted. */
 export function _setApi(a) { api = a }
 const som = (tiyin) => new Intl.NumberFormat('ru-RU').format(tiyin / 100).replace(/\u00a0/g, ' ')

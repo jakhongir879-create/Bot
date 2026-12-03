@@ -11,13 +11,14 @@ import * as montages from './services/montages.js'
 import { storage } from './storage/index.js'
 import { enqueue } from './queue.js'
 import { tr } from './i18n.js'
+import { telegramClientOptions } from './telegram-client.js'
 
 const BOT_DOWNLOAD_MAX = 20 * 1024 * 1024 // Bot API getFile limit
 const appUrl = (p = '/app') => `${config.WEB_ORIGIN}${p}`
 const pending = new Map() // telegram user id -> {fileId, mime, size, name} (single instance; fine for the MVP)
 
 export function createBot() {
-  const bot = new Bot(config.TELEGRAM_BOT_TOKEN)
+  const bot = new Bot(config.TELEGRAM_BOT_TOKEN, { client: telegramClientOptions })
   const me = async (ctx) => users.upsertTelegram(ctx.from, { refCode: ctx.match?.startsWith?.('ref_') ? ctx.match.slice(4) : undefined })
 
   bot.command('start', async (ctx) => {
