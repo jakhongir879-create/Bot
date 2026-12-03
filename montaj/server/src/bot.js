@@ -12,6 +12,7 @@ import { storage } from './storage/index.js'
 import { enqueue } from './queue.js'
 import { tr } from './i18n.js'
 import { telegramClientOptions } from './telegram-client.js'
+import { approvalKeyboard, captionKeyboard, captionOf, CAPTION_NAMES } from './jobs/notify.js'
 
 const BOT_DOWNLOAD_MAX = 20 * 1024 * 1024 // Bot API getFile limit
 const appUrl = (p = '/app') => `${config.WEB_ORIGIN}${p}`
@@ -98,6 +99,30 @@ export function createBot() {
       } else { await ctx.answerCallbackQuery({ text: t(e.message ?? 'Xato'), show_alert: true }) }
     }
   })
+
+  // ---- caption look menu on the approval message ----------------------------------------
+  const captionMenu = async (ctx, id, patch) => {
+    const u = await me(ctx)
+    try {
+      if (patch) {
+        const m0 = await montages.getOwned(u.id, id)
+        await montages.setOptions(u.id, id, { caption: { ...captionOf(m0), ...patch } })
+      }
+      const m = await montages.getOwned(u.id, id)
+      if (m.status !== 'awaiting_approval') throw Object.assign(new Error("Sozlamani endi o'zgartirib bo'lmaydi"), { status: 409 })
+      await ctx.answerCallbackQuery()
+      await ctx.editMessageReplyMarkup({ reply_markup: patch === null ? approvalKeyboard(m, u.language) : captionKeyboard(m, u.language) }).catch(() => {})
+    } catch (e) {
+      await ctx.answerCallbackQuery({ text: tr(u.language, e.status ? e.message : 'Xato'), show_alert: true })
+    }
+  }
+  const ID = '([0-9a-f-]{36})'
+  bot.callbackQuery(new RegExp(`^cs:${ID}$`), (ctx) => captionMenu(ctx, ctx.match[1]))
+  bot.callbackQuery(new RegExp(`^co:${ID}:([01])$`), (ctx) => captionMenu(ctx, ctx.match[1], { on: ctx.match[2] === '1' }))
+  bot.callbackQuery(new RegExp(`^cb:${ID}$`), (ctx) => captionMenu(ctx, ctx.match[1], null))
+  bot.callbackQuery(new RegExp(`^cl:${ID}:(${Object.keys(CAPTION_NAMES.look).join('|')})$`), (ctx) => captionMenu(ctx, ctx.match[1], { look: ctx.match[2] }))
+  bot.callbackQuery(new RegExp(`^cp:${ID}:(${Object.keys(CAPTION_NAMES.pos).join('|')})$`), (ctx) => captionMenu(ctx, ctx.match[1], { pos: ctx.match[2] }))
+  bot.callbackQuery(new RegExp(`^cz:${ID}:(${Object.keys(CAPTION_NAMES.size).join('|')})$`), (ctx) => captionMenu(ctx, ctx.match[1], { size: ctx.match[2] }))
 
   // ---- admin commands (users.is_admin = ADMIN_TELEGRAM_IDS) ----------------------------------
   bot.command('kredit', async (ctx) => {

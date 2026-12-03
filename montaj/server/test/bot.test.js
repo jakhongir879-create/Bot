@@ -106,3 +106,37 @@ test('admin /kredit and /stat: only admins; grants a 30-day lot and tells the us
   assert.match(last('sendMessage').text, /^📊 24 soat: 👤 \d+ · ⬆️ \d+ · ✅ \d+ · 🎬 \d+ · ❌ \d+ · 💳 \d+ \([\d ]+ so'm\)\n📊 7 kun:/)
   config.adminIds = new Set()
 })
+
+test('caption menu: open, pick look/position/size, back; dars has no menu; approved montage refuses', async () => {
+  const u = (await pool.query('select id from users where telegram_id=777')).rows[0]
+  const m = (await pool.query(`insert into montages (user_id, style_id, source_channel, status, transcript)
+    select $1, id, 'telegram', 'awaiting_approval', '[]' from styles where slug='sof' returning id`, [u.id])).rows[0]
+  const { approvalKeyboard } = await import('../src/jobs/notify.js')
+  const row = (await pool.query(`select m.*, s.slug as style_slug, s.credit_cost as style_cost, s.cost_unit from montages m join styles s on s.id=m.style_id where m.id=$1`, [m.id])).rows[0]
+  const kb = approvalKeyboard(row, 'uz').inline_keyboard
+  assert.equal(kb[1][0].callback_data, `cs:${m.id}`)
+  assert.equal(kb[1][0].text, '🎨 Subtitr: Klassik, pastda')
+  assert.equal(approvalKeyboard({ ...row, style_slug: 'dars' }, 'uz').inline_keyboard[1][0].text, "🎨 Subtitr: yo'q")
+
+  await bot.handleUpdate(cb(`cs:${m.id}`))
+  const menu = last('editMessageReplyMarkup').reply_markup.inline_keyboard
+  assert.equal(menu[0][0].text, '✓ Subtitr bor')
+  assert.equal(menu[1][0].text, '✓ Klassik')
+  await bot.handleUpdate(cb(`cl:${m.id}:blok`))
+  await bot.handleUpdate(cb(`cp:${m.id}:tepa`))
+  await bot.handleUpdate(cb(`cz:${m.id}:l`))
+  const after = last('editMessageReplyMarkup').reply_markup.inline_keyboard.flat().filter((b) => b.text.startsWith('✓')).map((b) => b.text)
+  assert.deepEqual(after, ['✓ Subtitr bor', '✓ Qora fon', '✓ Tepada', '✓ Katta'])
+  const saved = (await pool.query('select edit_plan->\'caption\' as c from montages where id=$1', [m.id])).rows[0].c
+  assert.deepEqual(saved, { look: 'blok', pos: 'tepa', size: 'l', on: true })
+  await bot.handleUpdate(cb(`co:${m.id}:0`))
+  assert.equal(last('editMessageReplyMarkup').reply_markup.inline_keyboard.length, 2) // only on/off + back
+  await bot.handleUpdate(cb(`co:${m.id}:1`))
+  await bot.handleUpdate(cb(`cb:${m.id}`))
+  assert.equal(last('editMessageReplyMarkup').reply_markup.inline_keyboard[1][0].text, '🎨 Subtitr: Qora fon, tepada')
+
+  await pool.query(`update montages set status='queued' where id=$1`, [m.id])
+  sent.length = 0
+  await bot.handleUpdate(cb(`cl:${m.id}:sariq`))
+  assert.equal(last('answerCallbackQuery').show_alert, true)
+})

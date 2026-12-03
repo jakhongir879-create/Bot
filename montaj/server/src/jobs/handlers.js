@@ -118,7 +118,7 @@ export async function notifyJob({ montageId, paymentId, kind, text }) {
     if (p?.telegram_id) await sendReceipt(p)
     return
   }
-  const m = await one(`select m.*, u.telegram_id, u.language, s.name as style_name, s.credit_cost, m.edit_plan->>'title' as title
+  const m = await one(`select m.*, u.telegram_id, u.language, s.name as style_name, s.slug as style_slug, s.credit_cost as style_cost, s.cost_unit, m.edit_plan->>'title' as title
                        from montages m join users u on u.id=m.user_id join styles s on s.id=m.style_id where m.id=$1`, [montageId])
   if (!m?.telegram_id || !config.TELEGRAM_BOT_TOKEN) return
   await notifyUser(m, kind)

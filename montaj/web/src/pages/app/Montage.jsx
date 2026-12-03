@@ -98,8 +98,8 @@ export default function Montage() {
             {m.script === 'cyrillic' && (draft ?? m.transcript ?? []).find((s) => !s.cut) && (
               <p className="mt-2 text-sm text-text-muted">{rich(t('Videoda shunday chiqadi: {sample}. Matnni lotinda tahrirlayvering.'), { sample: <span lang="uz-Cyrl" className="font-semibold text-text">«{forScript((draft ?? m.transcript ?? []).find((s) => !s.cut).text, 'cyrillic')}»</span> })}</p>
             )}
-            {m.styleSlug !== 'dars' && (
-              <CaptionPicker value={m.caption}
+            {(
+              <CaptionPicker value={m.caption} defaultOn={m.styleSlug !== 'dars'}
                 sample={forScript((draft ?? m.transcript ?? []).find((s) => !s.cut)?.text ?? '', m.script ?? 'latin') || undefined}
                 onChange={(caption) => {
                   qc.setQueryData(qk.montage(id), { ...m, caption })

@@ -6,6 +6,7 @@ import path from 'node:path'
 import { config } from '../config.js'
 import { storage } from '../storage/index.js'
 import { tr } from '../i18n.js'
+import { priceOf } from '../services/montages.js'
 import { telegramClientOptions } from '../telegram-client.js'
 
 let api
@@ -31,10 +32,36 @@ export async function sendAdmin(text) {
 const appUrl = (p) => `${config.WEB_ORIGIN}${p}`
 const TG_UPLOAD_MAX = 49 * 1024 * 1024
 
-export function approvalKeyboard(m) {
-  return new InlineKeyboard()
-    .text(tr(m.language, '✅ Tasdiqlash ({n} ⚡)', { n: m.credit_cost }), `ap:${m.id}`).row()
-    .webApp(tr(m.language, '✏️ Matnni tahrirlash'), appUrl(`/app/montaj/${m.id}`))
+export const CAPTION_NAMES = {
+  look: { klassik: 'Klassik', sariq: 'Sariq', blok: 'Qora fon', yashil: 'Yashil', kuchli: 'Katta harf' },
+  pos: { tepa: 'Tepada', orta: "O'rtada", past: 'Pastda' },
+  size: { s: 'Kichik', m: "O'rta", l: 'Katta' },
+}
+export const captionOf = (m) => ({ look: 'klassik', pos: 'past', size: 'm', on: m.style_slug !== 'dars', ...(m.edit_plan?.caption ?? {}) })
+const costOf = (m) => m.credit_cost ?? priceOf(m.style_cost, m.cost_unit, m.duration_ms)
+
+/** m: a montage row with style_slug, style_cost, cost_unit, duration_ms, edit_plan. */
+export function approvalKeyboard(m, lang = m.language) {
+  const t = (k, v) => tr(lang, k, v)
+  const kb = new InlineKeyboard().text(t('✅ Tasdiqlash ({n} ⚡)', { n: costOf(m) }), `ap:${m.id}`).row()
+  const c = captionOf(m)
+  kb.text(c.on ? `🎨 ${t('Subtitr')}: ${t(CAPTION_NAMES.look[c.look])}, ${t(CAPTION_NAMES.pos[c.pos]).toLowerCase()}` : `🎨 ${t("Subtitr: yo'q")}`, `cs:${m.id}`).row()
+  return kb.webApp(t('✏️ Matnni tahrirlash'), appUrl(`/app/montaj/${m.id}`))
+}
+
+/** The caption menu: callback data cl:/cp:/cz:<id>:<value>, back with cb:<id>. */
+export function captionKeyboard(m, lang = m.language) {
+  const t = (k) => tr(lang, k)
+  const c = captionOf(m)
+  const kb = new InlineKeyboard()
+  const row = (key, code, entries) => { for (const [v, name] of entries) kb.text(`${c[key] === v ? '✓ ' : ''}${t(name)}`, `${code}:${m.id}:${v}`); kb.row() }
+  kb.text(`${c.on ? '✓ ' : ''}${t('Subtitr bor')}`, `co:${m.id}:1`).text(`${c.on ? '' : '✓ '}${t('Subtitrsiz')}`, `co:${m.id}:0`).row()
+  if (!c.on) return kb.text(t('⬅️ Orqaga'), `cb:${m.id}`)
+  const looks = Object.entries(CAPTION_NAMES.look)
+  row('look', 'cl', looks.slice(0, 3)); row('look', 'cl', looks.slice(3))
+  row('pos', 'cp', Object.entries(CAPTION_NAMES.pos))
+  row('size', 'cz', Object.entries(CAPTION_NAMES.size))
+  return kb.text(t('⬅️ Orqaga'), `cb:${m.id}`)
 }
 
 export async function notifyUser(m, kind) {

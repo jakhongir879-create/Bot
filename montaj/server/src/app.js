@@ -156,7 +156,7 @@ export function createApp({ telegramWebhook } = {}) {
   }))
   app.patch('/montages/:id/options', requireUser, ah(async (req, res) => {
     const o = body(z.object({ script: z.enum(['latin', 'cyrillic']).optional(),
-      caption: z.object({ look: z.enum(Object.keys(CAPTION_LOOKS)), pos: z.enum(CAPTION_POS), size: z.enum(Object.keys(CAPTION_SIZE)) }).optional() })
+      caption: z.object({ look: z.enum(Object.keys(CAPTION_LOOKS)), pos: z.enum(CAPTION_POS), size: z.enum(Object.keys(CAPTION_SIZE)), on: z.boolean().optional() }).optional() })
       .refine((x) => x.script || x.caption, 'empty'), req)
     res.json(montages.toPublic(await montages.setOptions(req.user.id, id(req), o)))
   }))

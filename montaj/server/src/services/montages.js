@@ -22,7 +22,7 @@ export function toPublic(m) {
     type: m.type_code, cost: m.credit_cost ?? priceOf(m.style_cost, m.cost_unit, m.duration_ms), costUnit: m.cost_unit, charged: m.credits_charged, transcript: m.transcript,
     progress: m.progress ?? null, stage: m.stage ?? null, error: m.status === 'failed' ? 'Montaj chiqmadi, kredit qaytarildi' : null,
     fixOf: m.fix_of, createdAt: m.created_at, approvedAt: m.approved_at, durationMs: m.duration_ms, parts: m.parts_count ?? undefined,
-    finishedAt: m.finished_at, expiresAt: m.expires_at, hasOutput: !!m.output_key, hasSrt: !!m.srt_key, script: m.edit_plan?.script ?? 'latin', caption: { look: 'klassik', pos: 'past', size: 'm', ...(m.edit_plan?.caption ?? {}) },
+    finishedAt: m.finished_at, expiresAt: m.expires_at, hasOutput: !!m.output_key, hasSrt: !!m.srt_key, script: m.edit_plan?.script ?? 'latin', caption: { look: 'klassik', pos: 'past', size: 'm', on: m.style_slug !== 'dars', ...(m.edit_plan?.caption ?? {}) },
   }
 }
 

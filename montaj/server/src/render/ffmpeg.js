@@ -174,7 +174,8 @@ export async function renderStyle({ src, segments, style, aspect, out, workdir, 
   const ranges = style.config?.cuts === false ? [[0, info.durationMs]] : keepRanges(segments, info.durationMs, 60)
   const size = sizeFor(aspect, info)
   const total = ranges.reduce((s, [a, b]) => s + (b - a), 0)
-  const captions = style.config?.captions !== false && style.slug !== 'dars'
+  // the user's choice wins; otherwise the style decides (Dars is captionless by default)
+  const captions = caption?.on ?? (style.config?.captions !== false && style.slug !== 'dars')
   const clean = style.config?.denoise === false ? '' : `${VOICE_CLEAN},`
   const firstSpoken = segments.find((s) => !s.cut)?.text ?? ''
   const hook = style.slug === 'sarlavha' ? firstSpoken.split(/\s+/).slice(0, 7).join(' ') : null

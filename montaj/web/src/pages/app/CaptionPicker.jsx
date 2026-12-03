@@ -27,9 +27,9 @@ function Sample({ look, size, words }) {
 
 const chip = 'rounded-pill px-3 py-1 text-sm font-semibold text-text-muted data-[state=checked]:bg-bg data-[state=checked]:text-text data-[state=checked]:shadow-card'
 
-export function CaptionPicker({ value, onChange, sample = 'Siz gapiring biz montaj qilamiz' }) {
+export function CaptionPicker({ value, onChange, sample = 'Siz gapiring biz montaj qilamiz', defaultOn = true }) {
   const t = useT()
-  const v = { look: 'klassik', pos: 'past', size: 'm', ...value }
+  const v = { look: 'klassik', pos: 'past', size: 'm', on: defaultOn, ...value }
   const look = LOOKS.find((l) => l.id === v.look) ?? LOOKS[0]
   const words = sample.split(/\s+/).filter(Boolean).slice(0, 3)
   const set = (patch) => onChange({ ...v, ...patch })
@@ -39,10 +39,17 @@ export function CaptionPicker({ value, onChange, sample = 'Siz gapiring biz mont
       <div aria-hidden className="relative mx-auto aspect-[9/16] w-[120px] overflow-hidden rounded-md bg-gradient-to-b from-[#4b5b6b] via-[#2c3a45] to-[#151c22]">
         <div className="absolute left-1/2 top-[38%] h-14 w-14 -translate-x-1/2 rounded-full bg-[#d9b99b]/80" />
         <div className="absolute left-1/2 top-[58%] h-24 w-24 -translate-x-1/2 rounded-t-full bg-[#2a6f6a]/90" />
-        <div className={`absolute inset-x-1 ${place} text-center`}><Sample look={look} size={v.size} words={words} /></div>
+        {v.on && <div className={`absolute inset-x-1 ${place} text-center`}><Sample look={look} size={v.size} words={words} /></div>}
       </div>
       <div className="min-w-0 space-y-3">
-        <span className="text-sm font-semibold">{t("Subtitr ko'rinishi")}</span>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-sm font-semibold">{t("Subtitr ko'rinishi")}</span>
+          <RadioGroup.Root aria-label={t('Subtitr')} value={v.on ? 'on' : 'off'} onValueChange={(x) => set({ on: x === 'on' })} className="inline-flex rounded-pill bg-surface-2 p-0.5">
+            <RadioGroup.Item value="on" className={chip}>{t('Subtitr bor')}</RadioGroup.Item>
+            <RadioGroup.Item value="off" className={chip}>{t('Subtitrsiz')}</RadioGroup.Item>
+          </RadioGroup.Root>
+        </div>
+        {v.on && (<>
         <RadioGroup.Root aria-label={t("Subtitr ko'rinishi")} value={v.look} onValueChange={(lk) => set({ look: lk })} className="flex flex-wrap gap-2">
           {LOOKS.map((l) => (
             <RadioGroup.Item key={l.id} value={l.id} style={{ background: '#1f2930' }} className="rounded-md border border-border px-2.5 py-1.5 data-[state=checked]:outline data-[state=checked]:outline-2 data-[state=checked]:outline-primary">
@@ -58,6 +65,7 @@ export function CaptionPicker({ value, onChange, sample = 'Siz gapiring biz mont
             {SIZE.map(([id, l]) => <RadioGroup.Item key={id} value={id} className={chip}>{t(l)}</RadioGroup.Item>)}
           </RadioGroup.Root>
         </div>
+        </>)}
       </div>
     </div>
   )
