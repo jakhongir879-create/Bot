@@ -6,10 +6,10 @@ Read this first in a new session. Repo `jakhongir879-create/bot`, branch `claude
 Sozla: Uzbek-language AI video montage (a clean-room rebuild of Montiy's features, own brand). Upload a video → Uzbek speech becomes text → the user checks/edits it → FFmpeg cuts pauses/fillers, adds word-by-word captions (Latin or Cyrillic), levels the voice → finished reels in the web app and in Telegram.
 
 ## Done and tested
-- `server/` Node 22 + Express + Postgres (pg) + pg-boss + grammY + FFmpeg. 38 tests (`npm test`, needs local Postgres on :54329).
-- `web/` React + Vite + Tailwind; Telegram Mini App + website; UZ / ЎЗ / RU. `e2e/` Playwright: 66 cases.
+- `server/` Node 22 + Express + Postgres (pg) + pg-boss + grammY + FFmpeg. 41 tests (`npm test`, needs local Postgres on :54329).
+- `web/` React + Vite + Tailwind; Telegram Mini App + website; UZ / ЎЗ / RU. `e2e/` Playwright: 72 cases.
 - Credits (90-day lots, refund on failure), trial 5 000 so'm, packs Bloger/Biznes/Agentlik, Payme + Click webhooks (simulated tests only), receipts and admin alerts in Telegram, admin bot commands `/kredit <tg_id> <n> [days]` and `/stat`.
-- Re-edit (reopen the text, re-render; first one free), multi-part upload (hook + main + CTA), Cyrillic captions, voice clean-up (RNNoise), **subtitles-only type** (no cuts, original size, 3⚡ per started minute).
+- Re-edit (reopen the text, re-render; first one free), multi-part upload (hook + main + CTA), Cyrillic captions, voice clean-up (RNNoise), **subtitles-only type** (no cuts, original size, 3⚡ per started minute), **caption look picker** on S06 (5 looks, top/middle/bottom, 3 sizes; web only, not yet in the bot).
 - **Live Telegram test passed** (2026-12-03): real bot, real file download, render, video sent back to the chat.
 - Docs in `replica/`: `deploy.md` (what to create and in which order), `backend.md`, `launch/pricing.md`, `brand.md`, `bugs.md`, `parity.md` (features 65/100).
 
@@ -19,6 +19,10 @@ Sozla: Uzbek-language AI video montage (a clean-room rebuild of Montiy's feature
 3. **"Reference video" style** (copy the look of a sample video) is not built. Montiy has it as "AI chat". Needs an LLM/vision step; not started.
 4. **The app/web buttons do not open**: the site is not deployed; in the live test `WEB_ORIGIN` was a placeholder. Deploy per `replica/deploy.md` (Neon, R2, Render, Vercel, domain).
 5. Payme/Click never run against their sandboxes; legal pages have `[..]` placeholders; music library not chosen.
+
+## Notes from the live test
+- The owner's "no subtitles" clip used the **Dars** style, which is captionless by design. Consider making that clearer in the bot keyboard.
+- The live bot process still runs the code from before the caption picker: restart it (the token must come from the environment, never a file).
 
 ## Owner actions
 - The bot token was pasted in chat: **revoke it in @BotFather (`/revoke`)** and put the new one only in secrets.
