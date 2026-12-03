@@ -112,11 +112,15 @@ test('caption menu: open, pick look/position/size, back; dars has no menu; appro
   const m = (await pool.query(`insert into montages (user_id, style_id, source_channel, status, transcript)
     select $1, id, 'telegram', 'awaiting_approval', '[]' from styles where slug='sof' returning id`, [u.id])).rows[0]
   const { approvalKeyboard } = await import('../src/jobs/notify.js')
-  const row = (await pool.query(`select m.*, s.slug as style_slug, s.credit_cost as style_cost, s.cost_unit from montages m join styles s on s.id=m.style_id where m.id=$1`, [m.id])).rows[0]
+  const row = (await pool.query(`select m.*, s.slug as style_slug, s.config as style_config, s.credit_cost as style_cost, s.cost_unit from montages m join styles s on s.id=m.style_id where m.id=$1`, [m.id])).rows[0]
   const kb = approvalKeyboard(row, 'uz').inline_keyboard
-  assert.equal(kb[1][0].callback_data, `cs:${m.id}`)
-  assert.equal(kb[1][0].text, '🎨 Subtitr: Klassik, pastda')
-  assert.equal(approvalKeyboard({ ...row, style_slug: 'dars' }, 'uz').inline_keyboard[1][0].text, "🎨 Subtitr: yo'q")
+  assert.equal(kb[1][0].text, '🎵 Musiqa: Sokin')
+  assert.equal(kb[2][0].callback_data, `cs:${m.id}`)
+  assert.equal(kb[2][0].text, '🎨 Subtitr: Klassik, pastda')
+  assert.equal(approvalKeyboard({ ...row, style_slug: 'dars', style_config: {} }, 'uz').inline_keyboard[2][0].text, "🎨 Subtitr: yo'q")
+  assert.equal(approvalKeyboard({ ...row, style_slug: 'dars', style_config: {} }, 'uz').inline_keyboard[1][0].text, "🎵 Musiqa: Yo'q")
+  await bot.handleUpdate(cb(`mu:${m.id}`))
+  assert.equal(last('editMessageReplyMarkup').reply_markup.inline_keyboard[1][0].text, '🎵 Musiqa: Quvnoq')
 
   await bot.handleUpdate(cb(`cs:${m.id}`))
   const menu = last('editMessageReplyMarkup').reply_markup.inline_keyboard
@@ -133,7 +137,7 @@ test('caption menu: open, pick look/position/size, back; dars has no menu; appro
   assert.equal(last('editMessageReplyMarkup').reply_markup.inline_keyboard.length, 2) // only on/off + back
   await bot.handleUpdate(cb(`co:${m.id}:1`))
   await bot.handleUpdate(cb(`cb:${m.id}`))
-  assert.equal(last('editMessageReplyMarkup').reply_markup.inline_keyboard[1][0].text, '🎨 Subtitr: Qora fon, tepada')
+  assert.equal(last('editMessageReplyMarkup').reply_markup.inline_keyboard[2][0].text, '🎨 Subtitr: Qora fon, tepada')
 
   await pool.query(`update montages set status='queued' where id=$1`, [m.id])
   sent.length = 0

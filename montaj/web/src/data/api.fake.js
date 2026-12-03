@@ -70,7 +70,7 @@ export async function createMontage({ styleId, file, files }) {
     throw new ApiError('limit', `Bir vaqtda ${LIMIT_ACTIVE} tagacha montaj. Birortasi tugashini kuting.`)
   }
   const m = {
-    id: uid(), styleId, styleSlug: style.id, styleName: style.name, type: style.type, cost: style.cost,
+    id: uid(), styleId, styleSlug: style.id, styleName: style.name, music: { sof: 'sokin', sarlavha: 'quvnoq' }[style.id] ?? 'yoq', type: style.type, cost: style.cost,
     title: (file?.name ?? 'video').replace(/\.[^.]+$/, '').slice(0, 80),
     status: 'uploading', progress: 0, createdAt: Date.now(), transcript: null,
   }
@@ -112,12 +112,13 @@ export async function saveTranscript(id, transcript) {
   return structuredClone(m)
 }
 
-export async function setMontageOptions(id, { script, caption }) {
+export async function setMontageOptions(id, { script, caption, music }) {
   await wait(100)
   const m = find(id)
   if (m.status !== 'awaiting_approval') throw new ApiError('state', 'Sozlamani endi o\'zgartirib bo\'lmaydi')
   if (script) m.script = script
   if (caption) m.caption = caption
+  if (music) m.music = music
   save()
   return structuredClone(m)
 }

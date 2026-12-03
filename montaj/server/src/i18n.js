@@ -31,7 +31,7 @@ const RU = {
   "🎁 Hisobingizga {n} ⚡ qo'shildi. Balans: {b} ⚡": '🎁 Вам начислено {n} ⚡. Баланс: {b} ⚡',
   '/daq': '/мин', 'Subtitr': 'Субтитры',
   'Klassik': 'Классика', 'Sariq': 'Жёлтый', 'Qora fon': 'Чёрный фон', 'Yashil': 'Зелёный', 'Katta harf': 'ЗАГЛАВНЫЕ',
-  'Tepada': 'Сверху', "O'rtada": 'По центру', 'Pastda': 'Снизу', 'Kichik': 'Маленький', "O'rta": 'Средний', 'Katta': 'Крупный', '⬅️ Orqaga': '⬅️ Назад', "Subtitr: yo'q": 'Субтитры: нет', 'Subtitr bor': 'С субтитрами', 'Subtitrsiz': 'Без субтитров',
+  'Tepada': 'Сверху', "O'rtada": 'По центру', 'Pastda': 'Снизу', 'Kichik': 'Маленький', "O'rta": 'Средний', 'Katta': 'Крупный', '⬅️ Orqaga': '⬅️ Назад', "Subtitr: yo'q": 'Субтитры: нет', 'Subtitr bor': 'С субтитрами', 'Musiqa': 'Музыка', 'Sokin': 'Спокойная', 'Quvnoq': 'Весёлая', 'Ilhom': 'Вдохновение', "Yo'q": 'Нет', 'Subtitrsiz': 'Без субтитров',
   'Sinov': 'Пробный', 'Bloger': 'Блогер', 'Biznes': 'Бизнес', 'Agentlik': 'Агентство',
   // errors coming from the montage service (their Uzbek text is the key)
   'Bir vaqtda 3 tagacha montaj. Birortasi tugashini kuting.': 'Не больше 3 монтажей одновременно. Дождитесь, пока один закончится.',

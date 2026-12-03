@@ -10,6 +10,7 @@ import { PageHeader } from '../../layout/PageHeader.jsx'
 import * as RadioGroup from '@radix-ui/react-radio-group'
 import { forScript } from '../../lib/translit.js'
 import { CaptionPicker } from './CaptionPicker.jsx'
+import { MusicPicker } from './MusicPicker.jsx'
 import { useT, errText, rich } from '../../i18n/index.jsx'
 
 const toSec = (t) => t.split(':').reduce((a, b) => a * 60 + Number(b), 0)
@@ -106,6 +107,11 @@ export default function Montage() {
                   api.setMontageOptions(id, { caption }).catch((e) => setMsg({ kind: 'error', text: errText(t, e) }))
                 }} />
             )}
+            <MusicPicker value={m.music}
+              onChange={(music) => {
+                qc.setQueryData(qk.montage(id), { ...m, music })
+                api.setMontageOptions(id, { music }).catch((e) => setMsg({ kind: 'error', text: errText(t, e) }))
+              }} />
           </fieldset>
         )}
         <TranscriptEditor

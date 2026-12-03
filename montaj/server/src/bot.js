@@ -12,7 +12,7 @@ import { storage } from './storage/index.js'
 import { enqueue } from './queue.js'
 import { tr } from './i18n.js'
 import { telegramClientOptions } from './telegram-client.js'
-import { approvalKeyboard, captionKeyboard, captionOf, CAPTION_NAMES } from './jobs/notify.js'
+import { approvalKeyboard, captionKeyboard, captionOf, CAPTION_NAMES, MUSIC_NAMES, musicOf } from './jobs/notify.js'
 
 const BOT_DOWNLOAD_MAX = 20 * 1024 * 1024 // Bot API getFile limit
 const appUrl = (p = '/app') => `${config.WEB_ORIGIN}${p}`
@@ -119,6 +119,20 @@ export function createBot() {
   const ID = '([0-9a-f-]{36})'
   bot.callbackQuery(new RegExp(`^cs:${ID}$`), (ctx) => captionMenu(ctx, ctx.match[1]))
   bot.callbackQuery(new RegExp(`^co:${ID}:([01])$`), (ctx) => captionMenu(ctx, ctx.match[1], { on: ctx.match[2] === '1' }))
+  // music: each tap switches to the next track (sokin → quvnoq → ilhom → yo'q)
+  bot.callbackQuery(new RegExp(`^mu:${ID}$`), async (ctx) => {
+    const u = await me(ctx)
+    try {
+      const m0 = await montages.getOwned(u.id, ctx.match[1])
+      const order = Object.keys(MUSIC_NAMES)
+      await montages.setOptions(u.id, m0.id, { music: order[(order.indexOf(musicOf(m0)) + 1) % order.length] })
+      const m = await montages.getOwned(u.id, m0.id)
+      await ctx.answerCallbackQuery({ text: `🎵 ${tr(u.language, MUSIC_NAMES[musicOf(m)])}` })
+      await ctx.editMessageReplyMarkup({ reply_markup: approvalKeyboard(m, u.language) }).catch(() => {})
+    } catch (e) {
+      await ctx.answerCallbackQuery({ text: tr(u.language, e.status ? e.message : 'Xato'), show_alert: true })
+    }
+  })
   bot.callbackQuery(new RegExp(`^cb:${ID}$`), (ctx) => captionMenu(ctx, ctx.match[1], null))
   bot.callbackQuery(new RegExp(`^cl:${ID}:(${Object.keys(CAPTION_NAMES.look).join('|')})$`), (ctx) => captionMenu(ctx, ctx.match[1], { look: ctx.match[2] }))
   bot.callbackQuery(new RegExp(`^cp:${ID}:(${Object.keys(CAPTION_NAMES.pos).join('|')})$`), (ctx) => captionMenu(ctx, ctx.match[1], { pos: ctx.match[2] }))

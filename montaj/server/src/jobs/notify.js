@@ -37,6 +37,8 @@ export const CAPTION_NAMES = {
   pos: { tepa: 'Tepada', orta: "O'rtada", past: 'Pastda' },
   size: { s: 'Kichik', m: "O'rta", l: 'Katta' },
 }
+export const MUSIC_NAMES = { sokin: 'Sokin', quvnoq: 'Quvnoq', ilhom: 'Ilhom', yoq: "Yo'q" }
+export const musicOf = (m) => m.edit_plan?.music ?? m.style_config?.music ?? 'yoq'
 export const captionOf = (m) => ({ look: 'klassik', pos: 'past', size: 'm', on: m.style_slug !== 'dars', ...(m.edit_plan?.caption ?? {}) })
 const costOf = (m) => m.credit_cost ?? priceOf(m.style_cost, m.cost_unit, m.duration_ms)
 
@@ -45,6 +47,7 @@ export function approvalKeyboard(m, lang = m.language) {
   const t = (k, v) => tr(lang, k, v)
   const kb = new InlineKeyboard().text(t('✅ Tasdiqlash ({n} ⚡)', { n: costOf(m) }), `ap:${m.id}`).row()
   const c = captionOf(m)
+  kb.text(`🎵 ${t('Musiqa')}: ${t(MUSIC_NAMES[musicOf(m)])}`, `mu:${m.id}`).row()
   kb.text(c.on ? `🎨 ${t('Subtitr')}: ${t(CAPTION_NAMES.look[c.look])}, ${t(CAPTION_NAMES.pos[c.pos]).toLowerCase()}` : `🎨 ${t("Subtitr: yo'q")}`, `cs:${m.id}`).row()
   return kb.webApp(t('✏️ Matnni tahrirlash'), appUrl(`/app/montaj/${m.id}`))
 }

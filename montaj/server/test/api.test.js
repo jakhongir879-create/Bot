@@ -169,6 +169,9 @@ test('caption script: Cyrillic choice changes the .srt; default follows the inte
   assert.deepEqual(cap.body.caption, { look: 'blok', pos: 'tepa', size: 'l', on: true }); assert.equal(cap.body.script, 'cyrillic')
   assert.equal((await c.patch(`/montages/${id}/options`, { caption: { look: 'pushti', pos: 'tepa', size: 'l' } })).status, 400)
   assert.equal((await c.patch(`/montages/${id}/options`, {})).status, 400)
+  assert.equal((await c.get(`/montages/${id}`)).body.music, 'sokin') // the style's default
+  assert.equal((await c.patch(`/montages/${id}/options`, { music: 'ilhom' })).body.music, 'ilhom')
+  assert.equal((await c.patch(`/montages/${id}/options`, { music: 'rock' })).status, 400)
   await c.post(`/montages/${id}/approve`)
   assert.equal((await c.patch(`/montages/${id}/options`, { script: 'latin' })).status, 409)
   await c.patch('/me', { language: 'uz_cyrl' })

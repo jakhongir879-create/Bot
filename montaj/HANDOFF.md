@@ -6,10 +6,10 @@ Read this first in a new session. Repo `jakhongir879-create/bot`, branch `claude
 Sozla: Uzbek-language AI video montage (a clean-room rebuild of Montiy's features, own brand). Upload a video → Uzbek speech becomes text → the user checks/edits it → FFmpeg cuts pauses/fillers, adds word-by-word captions (Latin or Cyrillic), levels the voice → finished reels in the web app and in Telegram.
 
 ## Done and tested
-- `server/` Node 22 + Express + Postgres (pg) + pg-boss + grammY + FFmpeg. 42 tests (`npm test`, needs local Postgres on :54329).
-- `web/` React + Vite + Tailwind; Telegram Mini App + website; UZ / ЎЗ / RU. `e2e/` Playwright: 74 cases.
+- `server/` Node 22 + Express + Postgres (pg) + pg-boss + grammY + FFmpeg. 43 tests (`npm test`, needs local Postgres on :54329).
+- `web/` React + Vite + Tailwind; Telegram Mini App + website; UZ / ЎЗ / RU. `e2e/` Playwright: 76 cases.
 - Credits (90-day lots, refund on failure), trial 5 000 so'm, packs Bloger/Biznes/Agentlik, Payme + Click webhooks (simulated tests only), receipts and admin alerts in Telegram, admin bot commands `/kredit <tg_id> <n> [days]` and `/stat`.
-- Re-edit (reopen the text, re-render; first one free), multi-part upload (hook + main + CTA), Cyrillic captions, voice clean-up (RNNoise), **subtitles-only type** (no cuts, original size, 3⚡ per started minute), **caption look picker** on S06 (5 looks, top/middle/bottom, 3 sizes, captions on/off; in the web app and as a 🎨 menu on the bot's approval message). Dars stays captionless unless the user switches captions on.
+- Re-edit (reopen the text, re-render; first one free), multi-part upload (hook + main + CTA), Cyrillic captions, voice clean-up (RNNoise), **subtitles-only type** (no cuts, original size, 3⚡ per started minute), **caption look picker** on S06 (5 looks, top/middle/bottom, 3 sizes, captions on/off; in the web app and as a 🎨 menu on the bot's approval message). Dars stays captionless unless the user switches captions on. **Background music**: 3 built-in tracks we synthesised ourselves (`server/scripts/make-music.mjs` → `assets/music/`, no licence issue): Sokin (default for Sof), Quvnoq (Sarlavha), Ilhom, or none; ducks under speech (sidechain), fades out; picker with previews on S06 and a 🎵 button on the bot's approval message.
 - **Live Telegram test passed** (2026-12-03): real bot, real file download, render, video sent back to the chat.
 - Docs in `replica/`: `deploy.md` (what to create and in which order), `backend.md`, `launch/pricing.md`, `brand.md`, `bugs.md`, `parity.md` (features 65/100).
 
@@ -18,7 +18,7 @@ Sozla: Uzbek-language AI video montage (a clean-room rebuild of Montiy's feature
 2. ~~Voice not denoised~~: **done** — `VOICE_CLEAN`: highpass 80 Hz → **RNNoise** (`arnndn`, model in `server/assets/rnnoise/`, check its licence before launch) → light `afftdn`, before loudnorm. Test (speech + cafe-like noise): pause noise −43.6 → −67.9 dB, speech −0.6 dB. The owner's first live clip (a cafe) was re-rendered with it and sent for listening. Nearby talkers cannot be removed by any filter. Style option `denoise: false` turns it off.
 3. **"Reference video" style** (copy the look of a sample video) is not built. Montiy has it as "AI chat". Needs an LLM/vision step; not started.
 4. **The app/web buttons do not open**: the site is not deployed; in the live test `WEB_ORIGIN` was a placeholder. Deploy per `replica/deploy.md` (Neon, R2, Render, Vercel, domain).
-5. Payme/Click never run against their sandboxes; legal pages have `[..]` placeholders; music library not chosen.
+5. Payme/Click never run against their sandboxes; legal pages have `[..]` placeholders. Music: 3 synthesised tracks only; a real licensed library can be added as more files in `assets/music/`.
 
 ## Notes from the live test
 - The owner's "no subtitles" clip used the **Dars** style, which is captionless by default; captions can now be switched on per montage.

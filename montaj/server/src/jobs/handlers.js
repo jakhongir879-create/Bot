@@ -8,7 +8,7 @@ import { storage } from '../storage/index.js'
 import { enqueue } from '../queue.js'
 import { transcribe as stt } from '../stt/index.js'
 import { segment } from '../stt/segment.js'
-import { normalize, extractAudio, renderStyle } from '../render/ffmpeg.js'
+import { normalize, extractAudio, renderStyle, musicPathFor } from '../render/ffmpeg.js'
 import { toSrt } from '../services/srt.js'
 import { failAndRefund } from '../services/montages.js'
 import * as credits from '../services/credits.js'
@@ -82,7 +82,7 @@ export async function renderJob({ montageId }) {
     const stage = (p) => (p < 35 ? 'Pauzalar kesilmoqda' : p < 75 ? 'Subtitr qo\'yilmoqda' : 'Ovoz va musiqa')
     const { durationMs } = await renderStyle({
       src, out, workdir: dir, aspect: m.aspect, segments: m.transcript ?? [],
-      style: { slug: m.style_slug, config: m.style_config }, musicPath: process.env.MUSIC_FILE || null, script: m.edit_plan?.script ?? 'latin', caption: m.edit_plan?.caption,
+      style: { slug: m.style_slug, config: m.style_config }, musicPath: musicPathFor(m.edit_plan?.music ?? m.style_config?.music ?? 'yoq'), script: m.edit_plan?.script ?? 'latin', caption: m.edit_plan?.caption,
       onProgress: (p) => setPlan(montageId, { progress: p, stage: stage(p) }).catch(() => {}),
     })
     const outKey = `u/${m.user_id}/m/${montageId}/montaj.mp4`
@@ -118,7 +118,7 @@ export async function notifyJob({ montageId, paymentId, kind, text }) {
     if (p?.telegram_id) await sendReceipt(p)
     return
   }
-  const m = await one(`select m.*, u.telegram_id, u.language, s.name as style_name, s.slug as style_slug, s.credit_cost as style_cost, s.cost_unit, m.edit_plan->>'title' as title
+  const m = await one(`select m.*, u.telegram_id, u.language, s.name as style_name, s.slug as style_slug, s.config as style_config, s.credit_cost as style_cost, s.cost_unit, m.edit_plan->>'title' as title
                        from montages m join users u on u.id=m.user_id join styles s on s.id=m.style_id where m.id=$1`, [montageId])
   if (!m?.telegram_id || !config.TELEGRAM_BOT_TOKEN) return
   await notifyUser(m, kind)

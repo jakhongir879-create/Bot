@@ -16,7 +16,7 @@ import * as click from './payments/click.js'
 import { storage } from './storage/index.js'
 import { alertAdmins } from './queue.js'
 import { toSrt } from './services/srt.js'
-import { CAPTION_LOOKS, CAPTION_POS, CAPTION_SIZE } from './render/ffmpeg.js'
+import { CAPTION_LOOKS, CAPTION_POS, CAPTION_SIZE, MUSIC } from './render/ffmpeg.js'
 
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next)
 const body = (schema, req) => {
@@ -156,8 +156,8 @@ export function createApp({ telegramWebhook } = {}) {
   }))
   app.patch('/montages/:id/options', requireUser, ah(async (req, res) => {
     const o = body(z.object({ script: z.enum(['latin', 'cyrillic']).optional(),
-      caption: z.object({ look: z.enum(Object.keys(CAPTION_LOOKS)), pos: z.enum(CAPTION_POS), size: z.enum(Object.keys(CAPTION_SIZE)), on: z.boolean().optional() }).optional() })
-      .refine((x) => x.script || x.caption, 'empty'), req)
+      caption: z.object({ look: z.enum(Object.keys(CAPTION_LOOKS)), pos: z.enum(CAPTION_POS), size: z.enum(Object.keys(CAPTION_SIZE)), on: z.boolean().optional() }).optional(), music: z.enum(MUSIC).optional() })
+      .refine((x) => x.script || x.caption || x.music, 'empty'), req)
     res.json(montages.toPublic(await montages.setOptions(req.user.id, id(req), o)))
   }))
   app.post('/montages/:id/approve', requireUser, ah(async (req, res) => res.json(montages.toPublic(await montages.approve(req.user.id, id(req))))))

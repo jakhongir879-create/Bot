@@ -28,3 +28,16 @@ test('Dars is captionless by default; captions can be switched on', async ({ pag
   await expect.poll(async () => (await (await page.request.get(`${API}/montages/${id}`)).json()).caption)
     .toMatchObject({ look: 'sariq', on: true })
 })
+
+test('music: style default, pick another track, preview button, saved', async ({ page, signIn, a11y }) => {
+  await signIn({ credits: 100 })
+  await uploadAndWaitForText(page)
+  const id = page.url().split('/').pop()
+  await expect(page.getByRole('radio', { name: 'Sokin' })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByRole('button', { name: /Quvnoq: Eshitib/ })).toBeVisible()
+  await page.getByRole('radio', { name: 'Ilhom' }).click()
+  await a11y('S06 music')
+  await expect.poll(async () => (await (await page.request.get(`${API}/montages/${id}`)).json()).music).toBe('ilhom')
+  const r = await page.request.get('/music/ilhom.mp3')
+  expect(r.status()).toBe(200)
+})

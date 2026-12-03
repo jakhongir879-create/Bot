@@ -30,3 +30,24 @@ test('voice clean-up: cafe-like noise in pauses drops a lot, the speech stays', 
   assert.ok(nB - nA >= 15, `pause noise only dropped ${(nB - nA).toFixed(1)} dB`)
   assert.ok(Math.abs(sB - sA) <= 4, `speech level changed ${(sA - sB).toFixed(1)} dB`)
 })
+
+test('music: three built-in tracks; music ducks under speech and is audible in pauses', async () => {
+  const { MUSIC, musicPathFor, renderStyle } = await import('../src/render/ffmpeg.js')
+  for (const m of MUSIC.filter((x) => x !== 'yoq')) assert.ok(musicPathFor(m), `assets/music/${m}.m4a`)
+  assert.equal(musicPathFor('yoq'), null); assert.equal(musicPathFor('../x'), null)
+  const dir = mkdtempSync(path.join(tmpdir(), 'music-'))
+  const src = path.join(dir, 'src.mp4'), out = path.join(dir, 'out.mp4')
+  // 3 s silence, then 4 s of speech, then 3 s silence, with a plain video
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=gray:s=320x568:d=10:r=25',
+    '-f', 'lavfi', '-i', "flite=text='Hello, today we talk about one simple mistake that costs money':voice=slt,aresample=48000,adelay=3000|3000,apad=whole_dur=10",
+    '-shortest', '-c:v', 'libx264', '-c:a', 'aac', src])
+  await renderStyle({ src, out, workdir: dir, aspect: 'original', segments: [], style: { slug: 'subtitr', config: { cuts: false, denoise: false } },
+    musicPath: musicPathFor('sokin'), caption: { on: false } })
+  const pause = level(out, 0.8, 1.6), speech = level(out, 3.5, 2.5)
+  const noMusic = path.join(dir, 'plain.mp4')
+  await renderStyle({ src, out: noMusic, workdir: dir, aspect: 'original', segments: [], style: { slug: 'subtitr', config: { cuts: false, denoise: false } }, caption: { on: false } })
+  console.log(`music in pause ${pause.toFixed(1)} dB, speech ${speech.toFixed(1)} dB, speech without music ${level(noMusic, 3.5, 2.5).toFixed(1)} dB`)
+  assert.ok(pause > -45, 'music is audible when nobody talks')
+  assert.ok(speech - pause >= 6, 'speech stays well above the music')
+  assert.ok(Math.abs(speech - level(noMusic, 3.5, 2.5)) <= 2, 'music barely adds to the speech level (ducked)')
+})

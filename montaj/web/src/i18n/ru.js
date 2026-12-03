@@ -68,7 +68,7 @@ export default {
   'pauza': 'пауза', 'uzun pauza': 'длинная пауза', "to'ldiruvchi so'z": 'слово-паразит', 'takror': 'повтор', 'pauza va takror': 'пауза и повтор',
   'Montaj narxi': 'Стоимость монтажа', 'Tasdiqlash va montaj qilish': 'Подтвердить и смонтировать',
   'Subtitr yozuvi': 'Алфавит субтитров',
-  "Subtitr ko'rinishi": 'Вид субтитров', 'Subtitr bor': 'С субтитрами', 'Subtitrsiz': 'Без субтитров', 'Joylashuvi': 'Положение', "O'lchami": 'Размер',
+  "Subtitr ko'rinishi": 'Вид субтитров', 'Subtitr bor': 'С субтитрами', 'Fon musiqasi': 'Фоновая музыка', 'Sokin': 'Спокойная', 'Quvnoq': 'Весёлая', 'Ilhom': 'Вдохновение', "Eshitib ko'rish": 'Послушать', "To'xtatish": 'Стоп', "Gapirganingizda musiqa o'zi pasayadi.": 'Когда вы говорите, музыка сама становится тише.', 'Subtitrsiz': 'Без субтитров', 'Joylashuvi': 'Положение', "O'lchami": 'Размер',
   'Tepada': 'Сверху', "O'rtada": 'По центру', 'Pastda': 'Снизу', 'Kichik': 'Маленький', "O'rta": 'Средний', 'Katta': 'Крупный',
   'Klassik': 'Классика', 'Sariq': 'Жёлтый', 'Qora fon': 'Чёрный фон', 'Yashil': 'Зелёный', 'Katta harf': 'ЗАГЛАВНЫЕ', 'Lotin': 'Латиница',
   'Videoda shunday chiqadi: {sample}. Matnni lotinda tahrirlayvering.': 'В видео будет так: {sample}. Текст можно править латиницей.',

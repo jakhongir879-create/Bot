@@ -35,6 +35,14 @@ export const SIZE = { '9:16': [1080, 1920], '16:9': [1920, 1080] }
 //  3. afftdn: a light pass on the remaining steady hiss
 // Without the RNNoise model file only 1 and 3 run (much weaker on cafe/street noise).
 const RNN_MODEL = process.env.RNNOISE_MODEL || path.join(path.dirname(fileURLToPath(import.meta.url)), '../../assets/rnnoise/sh.rnnn')
+const MUSIC_DIR = process.env.MUSIC_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '../../assets/music')
+/** Built-in tracks (made by scripts/make-music.mjs); 'yoq' = no music. */
+export const MUSIC = ['yoq', 'sokin', 'quvnoq', 'ilhom']
+export function musicPathFor(choice) {
+  if (!choice || choice === 'yoq' || !MUSIC.includes(choice)) return null
+  const p = path.join(MUSIC_DIR, `${choice}.m4a`)
+  return existsSync(p) ? p : null
+}
 export const HAS_RNNOISE = existsSync(RNN_MODEL)
 export const VOICE_CLEAN = HAS_RNNOISE
   ? `highpass=f=80,arnndn=m='${RNN_MODEL.replace(/'/g, '')}',afftdn=nr=10:nf=-40:tn=1`
@@ -192,7 +200,12 @@ export async function renderStyle({ src, segments, style, aspect, out, workdir, 
   const args = ['-y', '-v', 'error', '-i', src]
   if (musicPath) {
     args.push('-stream_loop', '-1', '-i', musicPath)
-    f.push(`[ac]${clean}loudnorm=I=-14:TP=-1.5:LRA=11[voice]`, `[1:a]volume=${style.config?.music_db ?? -24}dB,atrim=0:${total / 1000}[mus]`, `[voice][mus]amix=inputs=2:duration=first:normalize=0[a]`)
+    // the music ducks under the voice (sidechain) and fades out at the end
+    const end = total / 1000
+    f.push(`[ac]${clean}loudnorm=I=-14:TP=-1.5:LRA=11,asplit=2[voice][key]`,
+      `[1:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=${style.config?.music_db ?? -14}dB,atrim=0:${end},afade=t=out:st=${Math.max(0, end - 1.5)}:d=1.5[mus0]`,
+      `[mus0][key]sidechaincompress=threshold=0.03:ratio=6:attack=30:release=500[mus]`,
+      `[voice][mus]amix=inputs=2:duration=first:normalize=0[a]`)
   } else {
     f.push(`[ac]${clean}loudnorm=I=-14:TP=-1.5:LRA=11[a]`)
   }
