@@ -1,0 +1,128 @@
+// /app/montaj/:id: S06 (approve text), S07 (in progress), S08 (finished), by status.
+import { useParams, useNavigate, Link } from 'react-router'
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Download, FileText, Wrench, Film, AlertCircle, XCircle } from 'lucide-react'
+import * as api from '../../data/api.js'
+import { qk, useMontage, useMe } from '../../data/queries.js'
+import { TranscriptEditor, ProgressCard, Button, EmptyState, Toast } from '../../ui/index.jsx'
+import { PageHeader } from '../../layout/PageHeader.jsx'
+
+const toSec = (t) => t.split(':').reduce((a, b) => a * 60 + Number(b), 0)
+const srtTime = (s) => {
+  const h = String(Math.floor(s / 3600)).padStart(2, '0')
+  const m = String(Math.floor((s % 3600) / 60)).padStart(2, '0')
+  const ss = String(Math.floor(s % 60)).padStart(2, '0')
+  return `${h}:${m}:${ss},000`
+}
+export function toSrt(transcript) {
+  const kept = transcript.filter((s) => !s.cut)
+  return kept.map((s, i) => {
+    const start = toSec(s.time)
+    const next = transcript[transcript.indexOf(s) + 1]
+    const end = next ? toSec(next.time) : start + 4
+    return `${i + 1}\n${srtTime(start)} --> ${srtTime(end)}\n${s.text.trim()}\n`
+  }).join('\n')
+}
+
+export default function Montage() {
+  const { id } = useParams()
+  const nav = useNavigate()
+  const qc = useQueryClient()
+  const { data: m, isLoading, error } = useMontage(id)
+  const { data: me } = useMe()
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState()
+  const [fixText, setFixText] = useState('')
+  const refresh = () => { qc.invalidateQueries({ queryKey: qk.montage(id) }); qc.invalidateQueries({ queryKey: qk.me }); qc.invalidateQueries({ queryKey: qk.montages }) }
+
+  if (isLoading) return <div className="mx-auto max-w-2xl space-y-3" aria-busy="true"><div className="h-8 w-1/2 animate-pulse rounded-md bg-surface-2" /><div className="h-40 animate-pulse rounded-lg bg-surface-2" /></div>
+  if (error) return <EmptyState icon={AlertCircle} title="Montaj topilmadi" text="Havola eskirgan yoki bu montaj boshqa hisobga tegishli." action={<Button onClick={() => nav('/app')}>Bosh sahifa</Button>} />
+
+  const title = `${m.title} · ${m.styleName}`
+
+  async function run(fn, ok) {
+    setBusy(true); setMsg(undefined)
+    try { const r = await fn(); refresh(); if (ok) setMsg({ kind: 'success', text: ok }); return r }
+    catch (e) { setMsg({ kind: 'error', text: e.message, code: e.code }) }
+    finally { setBusy(false) }
+  }
+
+  // S06 -----------------------------------------------------------------
+  if (m.status === 'uploading' || m.status === 'transcribing' || m.status === 'awaiting_approval') {
+    const loading = m.status !== 'awaiting_approval'
+    return (
+      <div className="mx-auto max-w-2xl">
+        <PageHeader title="Matnni tekshiring" sub="Subtitr va ekrandagi yozuvlar shu matndan olinadi. Xato so'zni tuzating, kesilgan bo'lakni kerak bo'lsa qaytaring." />
+        {msg && <div className="mb-3"><Toast kind={msg.kind}>{msg.text}{msg.code === 'no_credits' && <> · <Link className="underline" to="/app/balans">To'ldirish</Link></>}</Toast></div>}
+        <TranscriptEditor
+          loading={loading}
+          stickyFooter
+          segments={m.transcript ?? []}
+          cost={m.cost}
+          balance={me?.balance ?? 0}
+          onChange={(i, seg) => {
+            const next = m.transcript.map((s, j) => (j === i ? seg : s))
+            qc.setQueryData(qk.montage(id), { ...m, transcript: next })
+            api.saveTranscript(id, next).catch((e) => setMsg({ kind: 'error', text: e.message }))
+          }}
+          onApprove={() => run(() => api.approveMontage(id))}
+        />
+        {!loading && me && me.balance < m.cost && (
+          <p className="mt-3 text-sm text-danger">Kredit yetarli emas. <Link className="font-semibold underline" to="/app/balans">Balansni to'ldiring</Link>, matn saqlanib turadi.</p>
+        )}
+        <button type="button" disabled={busy} onClick={() => run(async () => { await api.cancelMontage(id); nav('/app') })} className="mt-4 text-sm font-semibold text-text-muted underline">Bekor qilish (kredit yechilmaydi)</button>
+      </div>
+    )
+  }
+
+  // S07 ----------------------------------------------------------------------
+  if (m.status === 'queued' || m.status === 'rendering' || m.status === 'failed') {
+    return (
+      <div className="mx-auto max-w-2xl space-y-4">
+        <PageHeader title={m.status === 'failed' ? 'Montaj chiqmadi' : 'Montaj qilinmoqda'} sub={m.status === 'failed' ? 'Bu bizning tomondagi xato. Kreditlaringiz qaytarildi.' : 'Sahifani yopsangiz ham bo\'ladi: tayyor bo\'lganda Telegram\'ga yozamiz.'} />
+        <ProgressCard title={title} status={m.status} progress={m.progress} stage={m.stage} queue={m.queue} />
+        {m.status === 'failed' && <Button onClick={() => nav('/app')}>Qayta urinish</Button>}
+      </div>
+    )
+  }
+
+  // S08 -----------------------------------------------------------------------
+  if (m.status === 'done') {
+    const srtUrl = m.transcript ? URL.createObjectURL(new Blob([toSrt(m.transcript)], { type: 'application/x-subrip' })) : null
+    const daysLeft = Math.max(0, Math.ceil((m.expiresAt - Date.now()) / 864e5))
+    return (
+      <div className="mx-auto grid max-w-4xl gap-6 md:grid-cols-[minmax(0,320px)_1fr]">
+        <div className={`relative mx-auto w-full overflow-hidden rounded-lg bg-overlay ${m.type === 'youtube' ? 'aspect-video' : 'aspect-[9/16] max-w-[260px] md:max-w-none'}`}>
+          {/* Real <video controls> plays the R2 URL once the render worker exists (/replica-backend). */}
+          <div className="absolute inset-0 grid place-items-center bg-gradient-to-b from-surface-2 to-border text-center">
+            <div><Film className="mx-auto size-10 text-text-muted" aria-hidden /><p className="mt-2 px-6 text-sm text-text-muted">Video pleyer: render serveri ulanganda ishlaydi</p></div>
+          </div>
+        </div>
+        <div>
+          <PageHeader back="/app/tarix" title="Video tayyor" sub={`${title}. Yana ${daysLeft} kun saqlanadi, keyin o'chiriladi: yuklab oling.`} />
+          {msg && <div className="mb-3"><Toast kind={msg.kind}>{msg.text}</Toast></div>}
+          <div className="flex flex-wrap gap-2">
+            <Button icon={Download} disabled title="Render serveri ulanganda ishlaydi">Yuklab olish</Button>
+            {srtUrl && <a href={srtUrl} download={`${m.title}.srt`} className="inline-flex h-10 items-center gap-2 rounded-md bg-surface-2 px-4 text-sm font-semibold hover:bg-border"><FileText className="size-4" aria-hidden />Subtitr (.srt)</a>}
+          </div>
+          <section aria-labelledby="fix-h" className="mt-6 rounded-lg bg-surface p-4">
+            <h2 id="fix-h" className="flex items-center gap-2 font-semibold"><Wrench className="size-4" aria-hidden />Nimadir yoqmadimi?</h2>
+            <p className="mt-1 text-sm text-text-muted">{m.fixesLeft > 0 ? 'Bitta tuzatish bepul.' : 'Tuzatish: 10 kredit.'} Nimani o'zgartirish kerakligini yozing.</p>
+            <label htmlFor="fix" className="sr-only">Tuzatish izohi</label>
+            <textarea id="fix" value={fixText} onChange={(e) => setFixText(e.target.value)} rows={3} maxLength={500}
+              placeholder="Masalan: musiqa balandroq, 0:10 dagi so'z «reja» bo'lsin"
+              className="mt-3 w-full rounded-md border border-border-input bg-bg p-3 text-sm" />
+            <Button className="mt-2" variant="secondary" loading={busy} disabled={!fixText.trim()}
+              onClick={async () => { const f = await run(() => api.requestFix(id, fixText)); if (f) nav(`/app/montaj/${f.id}`) }}>
+              Tuzatishga yuborish
+            </Button>
+          </section>
+        </div>
+      </div>
+    )
+  }
+
+  // cancelled / expired
+  return <EmptyState icon={XCircle} title={m.status === 'expired' ? 'Video muddati tugagan' : 'Montaj bekor qilingan'} text={m.status === 'expired' ? 'Videolar 7 kun saqlanadi.' : 'Kredit yechilmagan.'} action={<Button onClick={() => nav('/app')}>Yangi montaj</Button>} />
+}

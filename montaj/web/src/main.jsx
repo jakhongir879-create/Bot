@@ -1,0 +1,56 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { createBrowserRouter, RouterProvider } from 'react-router'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import './styles/app.css'
+import Landing from './pages/Landing.jsx'
+import SignIn from './pages/SignIn.jsx'
+import DesignPage from './pages/DesignPage.jsx'
+import ComingSoon, { NotFound } from './pages/ComingSoon.jsx'
+import AppLayout from './layout/AppLayout.jsx'
+import NewMontage from './pages/app/NewMontage.jsx'
+import PickStyle from './pages/app/PickStyle.jsx'
+import Upload from './pages/app/Upload.jsx'
+import Montage from './pages/app/Montage.jsx'
+import History from './pages/app/History.jsx'
+import Balance from './pages/app/Balance.jsx'
+import Profile from './pages/app/Profile.jsx'
+
+// Telegram Mini App: follow its colour scheme.
+const tg = window.Telegram?.WebApp
+if (tg?.colorScheme) document.documentElement.dataset.theme = tg.colorScheme
+
+const router = createBrowserRouter([
+  { path: '/', element: <Landing /> },                                  // S01
+  { path: '/kirish', element: <SignIn /> },                             // S02
+  { path: '/design', element: <DesignPage /> },
+  {
+    path: '/app', element: <AppLayout />, children: [
+      { index: true, element: <NewMontage /> },                         // S03
+      { path: 'yangi/:type', element: <PickStyle /> },                  // S04
+      { path: 'yangi/:type/:style', element: <Upload /> },              // S05
+      { path: 'montaj/:id', element: <Montage /> },                     // S06, S07, S08
+      { path: 'studio/:id', element: <ComingSoon title="Studio" text="Tayyor videoda matn, rang va musiqani o'zgartirish." /> }, // S09
+      { path: 'subtitr', element: <ComingSoon title="Subtitr muharriri" /> },   // S10
+      { path: 'editor', element: <ComingSoon title="Editor" /> },               // S11
+      { path: 'podkast', element: <ComingSoon title="Podkastdan kliplar" /> },  // S12
+      { path: 'matndan', element: <ComingSoon title="Matndan video" /> },       // S13
+      { path: 'chat', element: <ComingSoon title="AI yordamchi" /> },           // S14
+      { path: 'balans', element: <Balance /> },                         // S15
+      { path: 'tarix', element: <History /> },                          // S16
+      { path: 'taklif', element: <ComingSoon title="Do'stni taklif qilish" text="Taklif dasturi to'lovlar ulangandan keyin ochiladi." /> }, // S17
+      { path: 'profil', element: <Profile /> },                         // S18
+    ],
+  },
+  { path: '*', element: <NotFound /> },
+])
+
+const qc = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } })
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <QueryClientProvider client={qc}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  </StrictMode>
+)

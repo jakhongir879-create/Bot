@@ -1,0 +1,170 @@
+{
+  "_about": "Montaj clone design tokens (dark: Telegram dark theme and prefers-color-scheme: dark). Same roles as tokens.json.",
+  "color": {
+    "bg": "#0f1114",
+    "surface": "#181b20",
+    "surface-2": "#22262d",
+    "border": "#2c3139",
+    "border-input": "#7d8794",
+    "text": "#f2f4f7",
+    "text-muted": "#a3acb8",
+    "accent": "#7c9cff",
+    "accent-hover": "#99b2ff",
+    "accent-soft": "#1d2747",
+    "on-accent": "#0b1020",
+    "credit": "#f2c25b",
+    "credit-soft": "#2e2410",
+    "danger": "#ff8a8a",
+    "danger-soft": "#3a1717",
+    "success": "#5fd39a",
+    "success-soft": "#12301f",
+    "warning": "#f0b44c",
+    "overlay": "#000000"
+  },
+  "pairs": [
+    [
+      "text",
+      "bg"
+    ],
+    [
+      "text",
+      "surface"
+    ],
+    [
+      "text",
+      "surface-2"
+    ],
+    [
+      "text-muted",
+      "bg"
+    ],
+    [
+      "text-muted",
+      "surface"
+    ],
+    [
+      "on-accent",
+      "accent"
+    ],
+    [
+      "on-accent",
+      "accent-hover"
+    ],
+    [
+      "accent",
+      "bg"
+    ],
+    [
+      "accent",
+      "accent-soft"
+    ],
+    [
+      "credit",
+      "credit-soft"
+    ],
+    [
+      "danger",
+      "bg"
+    ],
+    [
+      "danger",
+      "danger-soft"
+    ],
+    [
+      "success",
+      "bg"
+    ],
+    [
+      "success",
+      "success-soft"
+    ],
+    [
+      "warning",
+      "bg"
+    ],
+    [
+      "border-input",
+      "bg",
+      "ui"
+    ],
+    [
+      "accent",
+      "bg",
+      "ui"
+    ]
+  ],
+  "font": {
+    "sans": "Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
+    "display": "Manrope, Inter, system-ui, sans-serif",
+    "mono": "ui-monospace, SFMono-Regular, Menlo, monospace"
+  },
+  "type": {
+    "xs": {
+      "size": 12,
+      "line": 16,
+      "weight": 500
+    },
+    "sm": {
+      "size": 14,
+      "line": 20,
+      "weight": 400
+    },
+    "base": {
+      "size": 16,
+      "line": 24,
+      "weight": 400
+    },
+    "lg": {
+      "size": 20,
+      "line": 28,
+      "weight": 600
+    },
+    "xl": {
+      "size": 28,
+      "line": 34,
+      "weight": 700
+    },
+    "display": {
+      "size": 40,
+      "line": 44,
+      "weight": 800
+    }
+  },
+  "space": [
+    0,
+    4,
+    8,
+    12,
+    16,
+    24,
+    32,
+    48,
+    64
+  ],
+  "radius": {
+    "sm": 8,
+    "md": 12,
+    "lg": 20,
+    "pill": 999
+  },
+  "shadow": {
+    "card": "0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.10)",
+    "pop": "0 12px 32px rgba(16,24,40,.16)"
+  },
+  "motion": {
+    "fast": "120ms",
+    "base": "200ms",
+    "ease": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "layout": {
+    "app-max": 480,
+    "site-max": 1120,
+    "header": 56,
+    "tabbar": 64,
+    "breakpoints": {
+      "sm": 640,
+      "md": 768,
+      "lg": 1024
+    }
+  }
+}
