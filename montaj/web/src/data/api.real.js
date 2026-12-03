@@ -148,3 +148,9 @@ export const approvePost = (id, when = 'slot') => call('POST', `/posts/${id}/app
 export const cancelPost = (id) => call('POST', `/posts/${id}/cancel`)
 export const getPostMedia = async (id, n = 0) => (await call('GET', `/posts/${id}/media/${n}`)).url
 export const createCarousel = (data) => call('POST', '/carousels', data)
+export const getSmmProfile = () => call('GET', '/smm/profile')
+export const setSmmProfile = (p) => call('PUT', '/smm/profile', p)
+export const listIdeas = () => call('GET', '/ideas')
+export const generateIdeas = ({ count = 5, notes = '' } = {}) => call('POST', '/ideas', { count, notes })
+export const ideaToCarousel = (id, theme = 'oq') => call('POST', `/ideas/${id}/carousel`, { theme })
+export const dismissIdea = (id) => call('DELETE', `/ideas/${id}`)

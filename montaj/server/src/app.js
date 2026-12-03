@@ -18,6 +18,7 @@ import { storage } from './storage/index.js'
 import { alertAdmins } from './queue.js'
 import { toSrt } from './services/srt.js'
 import * as posts from './services/posts.js'
+import * as ideas from './services/ideas.js'
 import { instagram } from './social/instagram.js'
 import { THEMES } from './render/carousel.js'
 import { CAPTION_LOOKS, CAPTION_POS, CAPTION_SIZE, MUSIC } from './render/ffmpeg.js'
@@ -221,6 +222,22 @@ export function createApp({ telegramWebhook } = {}) {
     const b = body(z.object({ montageId: z.string().max(40), clip: z.number().int().min(0).max(19).nullable().optional(), caption: z.string().max(2200).optional() }), req)
     res.status(201).json(posts.toPublic(await posts.fromMontage(req.user.id, b.montageId, { clip: b.clip ?? null, caption: b.caption })))
   }))
+  app.get('/smm/profile', requireUser, ah(async (req, res) => res.json(await ideas.getProfile(req.user.id))))
+  app.put('/smm/profile', requireUser, ah(async (req, res) => {
+    const b = body(z.object({ niche: z.string().max(300).default(''), audience: z.string().max(300).default(''), tone: z.string().max(200).default(''),
+      offer: z.string().max(300).default(''), autopilot: z.boolean().default(false) }), req)
+    res.json(await ideas.setProfile(req.user.id, b))
+  }))
+  app.get('/ideas', requireUser, ah(async (req, res) => res.json((await ideas.list(req.user.id)).map(ideas.toPublic))))
+  app.post('/ideas', requireUser, rateLimit({ windowMs: 60_000, limit: 3, keyGenerator: (req) => req.user.id, standardHeaders: 'draft-8', legacyHeaders: false }), ah(async (req, res) => {
+    const b = body(z.object({ count: z.number().int().min(1).max(8).default(5), notes: z.string().max(3000).default('') }), req)
+    res.status(201).json((await ideas.generate(req.user.id, b)).map(ideas.toPublic))
+  }))
+  app.post('/ideas/:id/carousel', requireUser, ah(async (req, res) => {
+    const { theme } = body(z.object({ theme: z.enum(Object.keys(THEMES)).default('oq') }), req)
+    res.status(201).json(posts.toPublic(await ideas.toCarousel(req.user.id, id(req), { theme })))
+  }))
+  app.delete('/ideas/:id', requireUser, ah(async (req, res) => { await ideas.dismiss(req.user.id, id(req)); res.sendStatus(204) }))
   app.post('/carousels', requireUser, rateLimit({ windowMs: 60_000, limit: 10, keyGenerator: (req) => req.user.id, standardHeaders: 'draft-8', legacyHeaders: false }), ah(async (req, res) => {
     const b = body(z.object({ title: z.string().min(1).max(120), theme: z.enum(Object.keys(THEMES)).default('oq'),
       slides: z.array(z.object({ title: z.string().max(80).default(''), text: z.string().max(300).default('') }).refine((s) => s.title || s.text, 'empty slide')).min(2).max(8),

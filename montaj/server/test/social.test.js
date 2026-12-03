@@ -119,3 +119,48 @@ test('carousel: slides are drawn as JPEGs (cover, points, CTA), stored, and publ
   const sent = fakeLog.at(-1)
   assert.equal(sent.kind, 'carousel'); assert.equal(sent.imageUrls.length, 5)
 })
+
+test('ideas: profile first, AI ideas (reels with scenes, carousels with slides), carousel idea -> draft, dismiss', async () => {
+  const c = await login(7006)
+  assert.equal((await c.post('/ideas', {})).body.error, 'no_profile')
+  const prof = await c.raw('PUT', '/smm/profile', { niche: 'Telegram bot xizmati', audience: 'kichik biznes egalari', tone: 'samimiy', offer: 'Direktga BOT deb yozing' })
+  assert.equal(prof.body.niche, 'Telegram bot xizmati')
+  const r = await c.post('/ideas', { count: 4 })
+  assert.equal(r.status, 201, JSON.stringify(r.body))
+  assert.equal(r.body.length, 4)
+  const reel = r.body.find((i) => i.format === 'reel'), car = r.body.find((i) => i.format === 'carousel')
+  assert.ok(reel.scenes.length >= 3 && reel.scenes[0].text); assert.ok(car.slides.length >= 2)
+  assert.match(reel.title, /Telegram bot xizmati/)
+  assert.equal((await c.post(`/ideas/${reel.id}/carousel`, {})).body.error, 'not_carousel')
+  const p = (await c.post(`/ideas/${car.id}/carousel`, { theme: 'yashil' })).body
+  assert.equal(p.kind, 'carousel'); assert.equal(p.status, 'draft'); assert.equal(p.media.length, car.slides.length + 2)
+  assert.match(p.caption, /#maslahat/)
+  assert.equal((await c.post(`/ideas/${car.id}/carousel`, {})).body.id, p.id) // twice -> the same draft
+  const list = (await c.get('/ideas')).body
+  assert.equal(list.find((i) => i.id === car.id).status, 'used')
+  await c.del(`/ideas/${reel.id}`)
+  assert.ok(!(await c.get('/ideas')).body.some((i) => i.id === reel.id))
+  assert.equal((await (await login(7007)).post(`/ideas/${car.id}/carousel`, {})).status, 404)
+})
+
+test('autopilot: only for users who turned it on and connected Instagram; drafts wait for approval', async () => {
+  const { autopilot } = await import('../src/services/ideas.js')
+  const on = await login(7008), off = await login(7009)
+  for (const [c, auto] of [[on, true], [off, false]]) {
+    await c.raw('PUT', '/smm/profile', { niche: 'Kafe', autopilot: auto })
+    const { url } = (await c.post('/social/instagram/connect')).body
+    await fetch(`${srv.base}/social/instagram/callback?code=fake&state=${encodeURIComponent(new URL(url).searchParams.get('state'))}`, { redirect: 'manual' })
+  }
+  const rep = await autopilot()
+  const onId = await uid(7008)
+  const mine = rep.find((r) => r.userId === onId)
+  assert.ok(mine && mine.drafts >= 1, JSON.stringify(rep))
+  const offId = await uid(7009)
+  assert.ok(!rep.some((r) => r.userId === offId), 'autopilot off: nothing made')
+  const drafts = (await on.get('/posts')).body.filter((p) => p.status === 'draft' && p.kind === 'carousel')
+  assert.equal(drafts.length, mine.drafts)
+  assert.equal((await off.get('/posts')).body.length, 0)
+  // a second run with drafts still waiting does nothing for this user
+  const again = await autopilot()
+  assert.ok(!again.some((r) => r.userId === mine.userId))
+})

@@ -31,6 +31,12 @@ services:
       - { key: R2_SECRET_ACCESS_KEY, sync: false }
       - { key: R2_BUCKET, sync: false }
       - { key: ELEVENLABS_API_KEY, sync: false }
+      - { key: AI_DRIVER, value: claude }            # SMM ideas (Claude); 'fake' until ANTHROPIC_API_KEY is set
+      - { key: ANTHROPIC_API_KEY, sync: false }
+      - { key: IG_DRIVER, value: fake }              # 'graph' once the Meta app below exists
+      - { key: IG_APP_ID, sync: false }
+      - { key: IG_APP_SECRET, sync: false }
+      - { key: IG_REDIRECT_URI, sync: false }        # https://api.<domain>/social/instagram/callback
       - { key: PAYME_MERCHANT_ID, sync: false }
       - { key: PAYME_KEY, sync: false }
       - { key: CLICK_SERVICE_ID, sync: false }

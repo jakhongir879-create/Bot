@@ -10,6 +10,7 @@ export const {
   createMontage, uploadMontageFile, getMontage, listMontages, saveTranscript, approveMontage, cancelMontage,
   requestFix, setMontageOptions, createPayment, completeTestPayment, listPayments,
   getInstagram, connectInstagram, disconnectInstagram, getSlots, setSlots, listPosts, createPost, setPostCaption, approvePost, cancelPost, getPostMedia, createCarousel,
+  getSmmProfile, setSmmProfile, listIdeas, generateIdeas, ideaToCarousel, dismissIdea,
 } = impl
 export const getDownloadUrl = impl.getDownloadUrl ?? (async () => null)
 export const downloadSrt = impl.downloadSrt ?? null

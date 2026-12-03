@@ -269,3 +269,25 @@ export async function createCarousel({ title, slides }) {
     media: Array.from({ length: slides.length + 2 }, () => ({ type: 'image' })), createdAt: new Date().toISOString() }
   smm().posts.unshift(p); save(); return structuredClone(p)
 }
+export async function getSmmProfile() { await wait(60); return smm().profile ?? { niche: '', audience: '', tone: '', offer: '', autopilot: false } }
+export async function setSmmProfile(p) { await wait(150); smm().profile = p; save(); return structuredClone(p) }
+export async function listIdeas() { await wait(60); return structuredClone((smm().ideas ?? []).filter((i) => i.status !== 'dismissed')) }
+export async function generateIdeas({ count = 4 } = {}) {
+  await wait(1200)
+  const n = smm().profile?.niche
+  if (!n) throw new ApiError('no_profile', 'Avval sohangizni yozing: nima sotasiz, kimga')
+  const made = Array.from({ length: count }, (_, k) => k % 2
+    ? { id: uid(), format: 'carousel', title: `${n}: 5 ta keng tarqalgan xato`, hook: 'Siz ham shularni qilyapsizmi?', why: "Ro'yxatli carousellar ko'p saqlanadi (demo)",
+      caption: "Qaysi birini qilgansiz? Izohda yozing 👇", hashtags: ['#maslahat'], scenes: [], status: 'new',
+      slides: [{ title: 'Narxni yashirish', text: 'Mijoz narxni topmasa, ketadi.' }, { title: 'Kech javob', text: '1 soat — yo\'qotilgan mijoz.' }, { title: 'Chaqiriqsiz post', text: 'Oxirida nima qilishni ayting.' }] }
+    : { id: uid(), format: 'reel', title: `${n}: eng ko'p beriladigan 3 savol`, hook: 'Bu 3 savolni har kuni eshitaman…', why: 'Savol-javob reelslari ko\'p saqlanadi (demo)',
+      caption: 'Sizda qanday savol bor? 👇', hashtags: ['#savoljavob'], slides: [], status: 'new',
+      scenes: [{ say: 'Bu 3 savolni har kuni eshitaman.', show: 'Yuz, yaqin kadr', text: '3 TA SAVOL', seconds: 3 }, { say: 'Birinchisi: narxi qancha?', show: 'Mahsulot', text: '1. Narxi?', seconds: 8 }, { say: 'Izohda yozing.', show: 'Yuz', text: 'Izohda 👇', seconds: 3 }] })
+  smm().ideas = [...made, ...(smm().ideas ?? [])]; save(); return structuredClone(made)
+}
+export async function ideaToCarousel(id) {
+  const i = smm().ideas.find((x) => x.id === id)
+  const p = await createCarousel({ title: i.title, slides: i.slides })
+  i.status = 'used'; i.postId = p.id; save(); return p
+}
+export async function dismissIdea(id) { await wait(80); smm().ideas.find((x) => x.id === id).status = 'dismissed'; save() }

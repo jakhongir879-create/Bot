@@ -8,6 +8,7 @@ import * as api from '../../data/api.js'
 import { qk, useInstagram, useSlots, usePosts } from '../../data/queries.js'
 import { Button, Toast, EmptyState } from '../../ui/index.jsx'
 import { PageHeader } from '../../layout/PageHeader.jsx'
+import { IdeasTab, ProfileCard } from './SmmIdeas.jsx'
 import { useT, errText } from '../../i18n/index.jsx'
 
 const DAYS = ['Yak', 'Dush', 'Sesh', 'Chor', 'Pay', 'Jum', 'Shan'] // 0 = Sunday, as the server stores it
@@ -194,29 +195,49 @@ function PostCard({ p, focus, msg }) {
   )
 }
 
+const TABS = [['posts', 'Postlar'], ['ideas', "G'oyalar"], ['settings', 'Sozlamalar']]
+
 export default function Smm() {
   const t = useT(), qc = useQueryClient()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const focus = params.get('post')
   const [created, setCreated] = useState(null)
+  const tab = params.get('tab') ?? (params.get('ig') ? 'settings' : 'posts')
+  const go = (k) => setParams((p) => { const n = new URLSearchParams(p); n.set('tab', k); n.delete('ig'); return n }, { replace: true })
   const [msg, setMsg] = useState(params.get('ig') === 'ok' ? { kind: 'success', text: t('Instagram ulandi') } : params.get('ig') === 'error' ? { kind: 'error', text: t("Instagram ulanmadi. Qayta urinib ko'ring.") } : undefined)
   const { data: posts = [], isLoading } = usePosts()
   useEffect(() => { if (params.get('ig')) qc.invalidateQueries({ queryKey: qk.instagram }) }, [params, qc])
-  useEffect(() => { const f = created ?? focus; if (f) document.getElementById(`post-${f}`)?.scrollIntoView({ block: 'center' }) }, [focus, created, posts.length])
+  useEffect(() => { const f = created ?? focus; if (f) document.getElementById(`post-${f}`)?.scrollIntoView({ block: 'center' }) }, [focus, created, posts.length, tab])
   const active = posts.filter((p) => p.status !== 'cancelled')
+  const waiting = active.filter((p) => p.status === 'draft').length
+  const onPost = (id) => { setCreated(id); go('posts') }
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <PageHeader title={t('SMM')} sub={t("Tayyor videolar shu yerga tushadi. Matnni tekshiring, tasdiqlang: post jadval bo'yicha Instagramga o'zi chiqadi.")} />
       {msg && <Toast kind={msg.kind}>{msg.text}</Toast>}
-      <AccountCard msg={setMsg} />
-      <SlotsCard msg={setMsg} />
-      <CarouselForm msg={setMsg} onDone={setCreated} />
-      <section aria-labelledby="posts-h">
-        <h2 id="posts-h" className="mb-2 font-semibold">{t('Postlar')}</h2>
-        {isLoading ? <div className="h-24 animate-pulse rounded-lg bg-surface-2" />
-          : active.length ? <ul className="space-y-3">{active.map((p) => <PostCard key={p.id} p={p} focus={p.id === focus || p.id === created} msg={setMsg} />)}</ul>
-            : <EmptyState icon={Check} title={t("Hali post yo'q")} text={t("Tayyor video sahifasida «Instagramga chiqarish» tugmasini bosing.")} action={<Link className="font-semibold text-primary underline" to="/app/tarix">{t('Montajlarga o\'tish')}</Link>} />}
-      </section>
+      <div role="tablist" aria-label={t('SMM bo\'limlari')} className="flex gap-1 rounded-pill bg-surface-2 p-1">
+        {TABS.map(([k, label]) => (
+          <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => go(k)}
+            className={`flex-1 rounded-pill px-3 py-2 text-sm font-semibold ${tab === k ? 'bg-bg text-text shadow-card' : 'text-text-muted'}`}>
+            {t(label)}{k === 'posts' && waiting > 0 && <span className="ml-1.5 rounded-pill bg-primary px-1.5 text-xs text-white">{waiting}</span>}
+          </button>
+        ))}
+      </div>
+      {tab === 'posts' && <>
+        <section aria-labelledby="posts-h">
+          <h2 id="posts-h" className="mb-2 font-semibold">{t('Postlar')}</h2>
+          {isLoading ? <div className="h-24 animate-pulse rounded-lg bg-surface-2" />
+            : active.length ? <ul className="space-y-3">{active.map((p) => <PostCard key={p.id} p={p} focus={p.id === focus || p.id === created} msg={setMsg} />)}</ul>
+              : <EmptyState icon={Check} title={t("Hali post yo'q")} text={t("Tayyor video sahifasida «Instagramga chiqarish» tugmasini bosing.")} action={<Link className="font-semibold text-primary underline" to="/app/tarix">{t('Montajlarga o\'tish')}</Link>} />}
+        </section>
+        <CarouselForm msg={setMsg} onDone={setCreated} />
+      </>}
+      {tab === 'ideas' && <IdeasTab msg={setMsg} onPost={onPost} goSettings={() => go('settings')} />}
+      {tab === 'settings' && <>
+        <AccountCard msg={setMsg} />
+        <SlotsCard msg={setMsg} />
+        <ProfileCard msg={setMsg} />
+      </>}
     </div>
   )
 }

@@ -16,7 +16,8 @@ import { toSrt } from '../services/srt.js'
 import { failAndRefund } from '../services/montages.js'
 import * as credits from '../services/credits.js'
 import * as posts from '../services/posts.js'
-import { notifyUser, sendReceipt, sendAdmin } from './notify.js'
+import * as ideas from '../services/ideas.js'
+import { notifyUser, sendReceipt, sendAdmin, sendSmm } from './notify.js'
 import { alertAdmins } from '../queue.js'
 
 const MAX_ATTEMPTS = 2
@@ -178,9 +179,14 @@ export async function renderJob({ montageId }) {
   })
 }
 
-export async function notifyJob({ montageId, paymentId, kind, text }) {
+export async function notifyJob({ montageId, paymentId, kind, text, userId, drafts, reels }) {
   if (!config.TELEGRAM_BOT_TOKEN) return
   if (kind === 'admin') return sendAdmin(text)
+  if (kind === 'smm') {
+    const u = await one('select telegram_id, language from users where id=$1', [userId])
+    if (u?.telegram_id) await sendSmm(u, { drafts, reels })
+    return
+  }
   if (kind === 'payment') {
     // only for a payment that really is paid (the job may outlive a rolled-back transaction)
     const p = await one(`select p.id, p.amount_tiyin, p.provider, k.name as package_name, u.telegram_id, u.language, l.granted as credits, l.expires_at,
@@ -230,8 +236,11 @@ export async function stuckMontagesJob() {
 
 export async function publishPostsJob() { await posts.publishDue() }
 export async function refreshTokensJob() { await posts.refreshTokens() }
+export async function autopilotJob() {
+  for (const r of await ideas.autopilot()) if (r.drafts || r.reels) await enqueue('notify', { kind: 'smm', userId: r.userId, drafts: r.drafts, reels: r.reels })
+}
 
 export const HANDLERS = {
   transcribe: transcribeJob, render: renderJob, notify: notifyJob,
-  'expire-credits': expireCreditsJob, 'cleanup-files': cleanupFilesJob, 'stuck-montages': stuckMontagesJob, 'publish-posts': publishPostsJob, 'refresh-ig-tokens': refreshTokensJob,
+  'expire-credits': expireCreditsJob, 'cleanup-files': cleanupFilesJob, 'stuck-montages': stuckMontagesJob, 'publish-posts': publishPostsJob, 'refresh-ig-tokens': refreshTokensJob, 'smm-autopilot': autopilotJob,
 }

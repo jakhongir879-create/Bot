@@ -76,6 +76,14 @@ export function captionKeyboard(m, lang = m.language) {
   return kb.text(t('⬅️ Orqaga'), `cb:${m.id}`)
 }
 
+/** Autopilot: new drafts are waiting for the owner's approval. */
+export async function sendSmm(u, { drafts = 0, reels = 0 }) {
+  const t = (k, v) => tr(u.language, k, v)
+  const lines = [t('🤖 SMM: yangi kontent tayyor.'), drafts ? t('📌 {n} ta carousel tasdiqlashni kutyapti.', { n: drafts }) : '',
+    reels ? t('🎬 {n} ta reels ssenariysi: suratga olib yuboring.', { n: reels }) : ''].filter(Boolean)
+  await tg().sendMessage(u.telegram_id, lines.join('\n'), { reply_markup: new InlineKeyboard().webApp(t("📱 SMM bo'limi"), appUrl('/app/smm')) })
+}
+
 export async function notifyUser(m, kind) {
   const chat = m.telegram_id
   const t = (k, v) => tr(m.language, k, v)

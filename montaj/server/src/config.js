@@ -32,6 +32,7 @@ const Env = z.object({
   CLICK_MERCHANT_ID: z.string().optional(),
   CLICK_SECRET_KEY: z.string().optional(),
 
+  AI_DRIVER: z.enum(['claude', 'fake']).default('fake'), // claude: ANTHROPIC_API_KEY in the environment
   IG_DRIVER: z.enum(['graph', 'fake']).default('fake'),
   IG_APP_ID: z.string().optional(),
   IG_APP_SECRET: z.string().optional(),
