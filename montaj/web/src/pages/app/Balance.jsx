@@ -22,11 +22,12 @@ export default function Balance() {
   async function buy(slug) {
     setBuying(slug); setMsg(undefined)
     try {
-      const { payment } = await api.createPayment({ packageSlug: slug, provider })
-      // FAKE: the real flow redirects to Click/Payme; the webhook adds the credits.
-      await api.confirmFakePayment(payment.id)
+      const { payment, payUrl } = await api.createPayment({ packageSlug: slug, provider })
+      if (payUrl) { window.location.href = payUrl; return } // Click/Payme page; the webhook adds the credits
+      await api.completeTestPayment(payment.id) // test mode only (no merchant keys yet)
       qc.invalidateQueries({ queryKey: qk.me }); qc.invalidateQueries({ queryKey: qk.payments })
       setMsg({ kind: 'success', text: 'To\'lov qabul qilindi, kreditlar hisobingizda.' })
+      setBuying(undefined)
     } catch (e) { setMsg({ kind: 'error', text: e.message }) } finally { setBuying(undefined) }
   }
 

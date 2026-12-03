@@ -1,6 +1,6 @@
 // /app/montaj/:id: S06 (approve text), S07 (in progress), S08 (finished), by status.
 import { useParams, useNavigate, Link } from 'react-router'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Download, FileText, Wrench, Film, AlertCircle, XCircle } from 'lucide-react'
 import * as api from '../../data/api.js'
@@ -34,6 +34,10 @@ export default function Montage() {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState()
   const [fixText, setFixText] = useState('')
+  const [videoUrl, setVideoUrl] = useState()
+  useEffect(() => {
+    if (m?.status === 'done' && m.hasOutput) api.getDownloadUrl(m.id).then(setVideoUrl).catch(() => {})
+  }, [m?.id, m?.status, m?.hasOutput])
   const refresh = () => { qc.invalidateQueries({ queryKey: qk.montage(id) }); qc.invalidateQueries({ queryKey: qk.me }); qc.invalidateQueries({ queryKey: qk.montages }) }
 
   if (isLoading) return <div className="mx-auto max-w-2xl space-y-3" aria-busy="true"><div className="h-8 w-1/2 animate-pulse rounded-md bg-surface-2" /><div className="h-40 animate-pulse rounded-lg bg-surface-2" /></div>
@@ -89,22 +93,26 @@ export default function Montage() {
 
   // S08 -----------------------------------------------------------------------
   if (m.status === 'done') {
-    const srtUrl = m.transcript ? URL.createObjectURL(new Blob([toSrt(m.transcript)], { type: 'application/x-subrip' })) : null
+    const srtUrl = !api.downloadSrt && m.transcript ? URL.createObjectURL(new Blob([toSrt(m.transcript)], { type: 'application/x-subrip' })) : null
     const daysLeft = Math.max(0, Math.ceil((m.expiresAt - Date.now()) / 864e5))
     return (
       <div className="mx-auto grid max-w-4xl gap-6 md:grid-cols-[minmax(0,320px)_1fr]">
         <div className={`relative mx-auto w-full overflow-hidden rounded-lg bg-overlay ${m.type === 'youtube' ? 'aspect-video' : 'aspect-[9/16] max-w-[260px] md:max-w-none'}`}>
-          {/* Real <video controls> plays the R2 URL once the render worker exists (/replica-backend). */}
-          <div className="absolute inset-0 grid place-items-center bg-gradient-to-b from-surface-2 to-border text-center">
-            <div><Film className="mx-auto size-10 text-text-muted" aria-hidden /><p className="mt-2 px-6 text-sm text-text-muted">Video pleyer: render serveri ulanganda ishlaydi</p></div>
-          </div>
+          {videoUrl ? (
+            <video src={videoUrl} controls playsInline preload="metadata" className="absolute inset-0 size-full object-contain" aria-label={`${title} videosi`} />
+          ) : (
+            <div className="absolute inset-0 grid place-items-center bg-gradient-to-b from-surface-2 to-border text-center">
+              <div><Film className="mx-auto size-10 text-text-muted" aria-hidden /><p className="mt-2 px-6 text-sm text-text-muted">{api.isFake ? 'Demo rejim: haqiqiy video server bilan chiqadi' : 'Video yuklanmoqda…'}</p></div>
+            </div>
+          )}
         </div>
         <div>
           <PageHeader back="/app/tarix" title="Video tayyor" sub={`${title}. Yana ${daysLeft} kun saqlanadi, keyin o'chiriladi: yuklab oling.`} />
           {msg && <div className="mb-3"><Toast kind={msg.kind}>{msg.text}</Toast></div>}
           <div className="flex flex-wrap gap-2">
-            <Button icon={Download} disabled title="Render serveri ulanganda ishlaydi">Yuklab olish</Button>
+            <Button icon={Download} disabled={!videoUrl} onClick={async () => { window.location.href = await api.getDownloadUrl(m.id) }}>Yuklab olish</Button>
             {srtUrl && <a href={srtUrl} download={`${m.title}.srt`} className="inline-flex h-10 items-center gap-2 rounded-md bg-surface-2 px-4 text-sm font-semibold hover:bg-border"><FileText className="size-4" aria-hidden />Subtitr (.srt)</a>}
+            {api.downloadSrt && <Button variant="secondary" icon={FileText} onClick={() => api.downloadSrt(m.id, `${m.title}.srt`).catch((e) => setMsg({ kind: 'error', text: e.message }))}>Subtitr (.srt)</Button>}
           </div>
           <section aria-labelledby="fix-h" className="mt-6 rounded-lg bg-surface p-4">
             <h2 id="fix-h" className="flex items-center gap-2 font-semibold"><Wrench className="size-4" aria-hidden />Nimadir yoqmadimi?</h2>

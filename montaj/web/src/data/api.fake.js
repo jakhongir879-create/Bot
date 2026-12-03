@@ -149,6 +149,7 @@ function tick(m) {
 }
 
 /* billing ----------------------------------------------------------------- */
+export async function completeTestPayment(id) { return confirmFakePayment(id) }
 export async function createPayment({ packageSlug, provider }) {
   await wait(400)
   needUser()
@@ -157,7 +158,7 @@ export async function createPayment({ packageSlug, provider }) {
   const p = { id: uid(), packageSlug, provider, amount: pkg.price, status: 'pending', createdAt: Date.now() }
   db.payments.unshift(p); save()
   // fake provider: instantly paid. Real: redirect to Click/Payme, webhook credits the lot.
-  return { payment: p, payUrl: `#fake-pay/${p.id}` }
+  return { payment: p, payUrl: null }
 }
 export async function confirmFakePayment(paymentId) {
   await wait(600)

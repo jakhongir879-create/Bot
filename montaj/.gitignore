@@ -2,3 +2,8 @@ node_modules/
 dist/
 .env
 *.log
+
+dist-fake/
+.storage/
+.env.*
+!.env.example
