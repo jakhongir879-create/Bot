@@ -2,6 +2,7 @@
 import { useId, useRef, useState } from 'react'
 import * as RadioGroup from '@radix-ui/react-radio-group'
 import * as Accordion from '@radix-ui/react-accordion'
+import { useT, useI18n, LANGS as UI_LANGS } from '../i18n/index.jsx'
 import {
   Loader2, Zap, Upload, X, CheckCircle2, AlertCircle, ChevronDown, Film, Clock, Inbox, Mic,
 } from 'lucide-react'
@@ -41,6 +42,7 @@ export function Button({ variant = 'primary', size = 'md', loading = false, disa
 
 /* CreditBadge ---------------------------------------------------------------- */
 export function CreditBadge({ value, low = false, className }) {
+  const t = useT()
   return (
     <span
       className={cx(
@@ -49,15 +51,16 @@ export function CreditBadge({ value, low = false, className }) {
       )}
     >
       <Zap className="size-3" aria-hidden fill="currentColor" />
-      {value}<span className="sr-only"> kredit</span>
+      {value}<span className="sr-only"> {t('kredit')}</span>
     </span>
   )
 }
 
 /* TypeCard group ----------------------------------------------------------- */
 export function TypeCardGroup({ items, value, onChange, label }) {
+  const t = useT()
   return (
-    <RadioGroup.Root value={value} onValueChange={onChange} aria-label={label} className="grid gap-3 sm:grid-cols-2">
+    <RadioGroup.Root value={value} onValueChange={onChange} aria-label={t(label)} className="grid gap-3 sm:grid-cols-2">
       {items.map(({ id, icon: Icon, title, hint, from, disabled }) => (
         <RadioGroup.Item
           key={id}
@@ -72,10 +75,10 @@ export function TypeCardGroup({ items, value, onChange, label }) {
           <span className="grid size-10 shrink-0 place-items-center rounded-md bg-bg text-accent"><Icon className="size-5" aria-hidden /></span>
           <span className="min-w-0 flex-1">
             <span className="flex items-center justify-between gap-2">
-              <span className="font-semibold">{title}</span>
-              {disabled ? <span className="text-xs text-text-muted">tez orada</span> : from != null && <CreditBadge value={from} />}
+              <span className="font-semibold">{t(title)}</span>
+              {disabled ? <span className="text-xs text-text-muted">{t('tez orada')}</span> : from != null && <CreditBadge value={from} />}
             </span>
-            <span className="mt-0.5 block text-sm text-text-muted">{hint}</span>
+            <span className="mt-0.5 block text-sm text-text-muted">{t(hint)}</span>
           </span>
         </RadioGroup.Item>
       ))}
@@ -85,8 +88,9 @@ export function TypeCardGroup({ items, value, onChange, label }) {
 
 /* StyleCard group ---------------------------------------------------------- */
 export function StyleCardGroup({ items, value, onChange, label }) {
+  const t = useT()
   return (
-    <RadioGroup.Root value={value} onValueChange={onChange} aria-label={label} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    <RadioGroup.Root value={value} onValueChange={onChange} aria-label={t(label)} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {items.map((s) => (
         <RadioGroup.Item
           key={s.id}
@@ -98,7 +102,7 @@ export function StyleCardGroup({ items, value, onChange, label }) {
             <span aria-hidden className="absolute inset-0 grid place-items-center bg-gradient-to-b from-surface-2 to-border">
               <Film className={cx('text-text-muted', s.aspect === '16:9' ? 'size-5 -translate-y-3' : 'size-8')} />
             </span>
-            <span aria-hidden className={cx('absolute inset-x-3', s.aspect === '16:9' ? 'bottom-2' : 'bottom-6')} ><span className="block rounded-sm bg-overlay/70 px-2 py-1 text-center font-display text-sm font-extrabold text-white">
+            <span aria-hidden lang="uz" className={cx('absolute inset-x-3', s.aspect === '16:9' ? 'bottom-2' : 'bottom-6')} ><span className="block rounded-sm bg-overlay/70 px-2 py-1 text-center font-display text-sm font-extrabold text-white">
               {s.preview}
             </span></span>
           </span>
@@ -108,7 +112,7 @@ export function StyleCardGroup({ items, value, onChange, label }) {
           </span>
           {s.voice && (
             <span className="mx-3 mb-3 inline-flex items-center gap-1 rounded-pill bg-bg px-2 py-0.5 text-xs text-text-muted">
-              <Mic className="size-3" aria-hidden /> ovozli xabardan ham
+              <Mic className="size-3" aria-hidden /> {t('ovozli xabardan ham')}
             </span>
           )}
         </RadioGroup.Item>
@@ -118,7 +122,8 @@ export function StyleCardGroup({ items, value, onChange, label }) {
 }
 
 /* Dropzone ---------------------------------------------------------------- */
-export function Dropzone({ state = 'empty', progress = 0, fileName, error, onFiles, onCancel, accept = 'video/mp4,video/quicktime' }) {
+export function Dropzone({ state = 'empty', progress = 0, fileName, error, onFiles, onCancel, hint = 'MP4 yoki MOV · 3 daqiqagacha', accept = 'video/mp4,video/quicktime' }) {
+  const t = useT()
   const id = useId()
   const [over, setOver] = useState(false)
   const input = useRef(null)
@@ -128,15 +133,15 @@ export function Dropzone({ state = 'empty', progress = 0, fileName, error, onFil
         <div className="flex items-center gap-3">
           <Film className="size-5 text-text-muted" aria-hidden />
           <span className="min-w-0 flex-1 truncate text-sm font-medium">{fileName}</span>
-          {state === 'done' ? <CheckCircle2 className="size-5 text-success" aria-label="Yuklandi" /> :
-            <button type="button" aria-label="Yuklashni bekor qilish" onClick={onCancel} className="rounded-sm p-1 text-text-muted hover:bg-surface-2"><X className="size-4" /></button>}
+          {state === 'done' ? <CheckCircle2 className="size-5 text-success" aria-label={t('Yuklandi')} /> :
+            <button type="button" aria-label={t('Yuklashni bekor qilish')} onClick={onCancel} className="rounded-sm p-1 text-text-muted hover:bg-surface-2"><X className="size-4" /></button>}
         </div>
         {state === 'uploading' && (
           <div className="mt-3">
-            <div role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Yuklanmoqda" className="h-1.5 overflow-hidden rounded-pill bg-surface-2">
+            <div role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label={t('Yuklanmoqda')} className="h-1.5 overflow-hidden rounded-pill bg-surface-2">
               <div className="h-full bg-accent transition-[width]" style={{ width: `${progress}%` }} />
             </div>
-            <p className="mt-1 text-xs text-text-muted">{progress}% yuklandi</p>
+            <p className="mt-1 text-xs text-text-muted">{t('{n}% yuklandi', { n: progress })}</p>
           </div>
         )}
       </div>
@@ -155,8 +160,8 @@ export function Dropzone({ state = 'empty', progress = 0, fileName, error, onFil
         )}
       >
         <Upload className="size-7 text-accent" aria-hidden />
-        <span className="font-semibold">Videoni shu yerga tashlang yoki tanlang</span>
-        <span className="text-sm text-text-muted">MP4 yoki MOV · 3 daqiqagacha</span>
+        <span className="font-semibold">{t('Videoni shu yerga tashlang yoki tanlang')}</span>
+        <span className="text-sm text-text-muted">{t(hint)}</span>
         <input ref={input} id={id} type="file" accept={accept} className="sr-only" onChange={(e) => onFiles?.(e.target.files)} aria-describedby={error ? `${id}-err` : undefined} />
       </label>
       {error && <p id={`${id}-err`} className="mt-2 flex items-center gap-1.5 text-sm text-danger"><AlertCircle className="size-4" aria-hidden />{error}</p>}
@@ -166,10 +171,11 @@ export function Dropzone({ state = 'empty', progress = 0, fileName, error, onFil
 
 /* TranscriptEditor --------------------------------------------------------- */
 export function TranscriptEditor({ segments, onChange, cost, balance, onApprove, loading, stickyFooter = false }) {
+  const t = useT()
   if (loading) {
     return (
       <div className="space-y-3" aria-busy="true">
-        <p className="text-sm text-text-muted">Nutq matnga aylantirilmoqda…</p>
+        <p className="text-sm text-text-muted">{t('Nutq matnga aylantirilmoqda…')}</p>
         {[0, 1, 2].map((i) => <div key={i} className="h-16 animate-pulse rounded-md bg-surface-2" />)}
       </div>
     )
@@ -180,13 +186,13 @@ export function TranscriptEditor({ segments, onChange, cost, balance, onApprove,
         <div key={i} className={cx('rounded-md border p-3', seg.cut ? 'border-dashed border-border bg-surface' : 'border-border bg-bg')}>
           <div className="mb-1 flex items-center justify-between text-xs text-text-muted">
             <span className="inline-flex items-center gap-1"><Clock className="size-3" aria-hidden />{seg.time}</span>
-            {seg.cut && <button type="button" className="font-semibold text-accent hover:underline" onClick={() => onChange?.(i, { ...seg, cut: false })}>Qaytarish</button>}
+            {seg.cut && <button type="button" className="font-semibold text-accent hover:underline" onClick={() => onChange?.(i, { ...seg, cut: false })}>{t('Qaytarish')}</button>}
           </div>
           {seg.cut ? (
-            <p className="text-sm text-text-muted line-through">{seg.text} <span className="no-underline">({seg.cut})</span></p>
+            <p className="text-sm text-text-muted line-through">{seg.text} <span className="no-underline">({t(seg.cut)})</span></p>
           ) : (
             <textarea
-              aria-label={`Matn, ${seg.time}`}
+              aria-label={t('Matn, {time}', { time: seg.time })}
               value={seg.text}
               onChange={(e) => onChange?.(i, { ...seg, text: e.target.value })}
               rows={2}
@@ -197,10 +203,10 @@ export function TranscriptEditor({ segments, onChange, cost, balance, onApprove,
       ))}
       <div className={cx('-mx-4 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur', stickyFooter && 'sticky bottom-16 md:bottom-0')}>
         <div className="mb-2 flex items-center justify-between text-sm">
-          <span className="text-text-muted">Montaj narxi</span>
-          <span className="flex items-center gap-2"><CreditBadge value={cost} /><span className="text-text-muted">balans</span><CreditBadge value={balance} low={balance < cost} /></span>
+          <span className="text-text-muted">{t('Montaj narxi')}</span>
+          <span className="flex items-center gap-2"><CreditBadge value={cost} /><span className="text-text-muted">{t('balans')}</span><CreditBadge value={balance} low={balance < cost} /></span>
         </div>
-        <Button size="lg" onClick={onApprove} disabled={balance < cost}>Tasdiqlash va montaj qilish</Button>
+        <Button size="lg" onClick={onApprove} disabled={balance < cost}>{t('Tasdiqlash va montaj qilish')}</Button>
       </div>
     </div>
   )
@@ -212,6 +218,7 @@ const STAGES = {
   done: 'Tayyor', failed: 'Montaj chiqmadi', expired: 'Muddati tugagan',
 }
 export function ProgressCard({ title, status, progress = 0, stage, queue, live = true }) {
+  const t = useT()
   const failed = status === 'failed'
   return (
     <div {...(live ? { role: 'status', 'aria-live': 'polite' } : {})} className="rounded-lg bg-surface p-4">
@@ -222,52 +229,54 @@ export function ProgressCard({ title, status, progress = 0, stage, queue, live =
           {status === 'done' && <CheckCircle2 className="size-4" aria-hidden />}
           {failed && <AlertCircle className="size-4" aria-hidden />}
           {(status === 'rendering' || status === 'transcribing') && <Loader2 className="size-4 animate-spin" aria-hidden />}
-          {STAGES[status]}
+          {t(STAGES[status])}
         </span>
       </div>
       {status === 'rendering' && (
         <>
           <div className="mt-3 h-1.5 overflow-hidden rounded-pill bg-surface-2"><div className="h-full bg-accent" style={{ width: `${progress}%` }} /></div>
-          <p className="mt-1 text-xs text-text-muted">{progress}% · {stage}</p>
+          <p className="mt-1 text-xs text-text-muted">{progress}% · {stage ? t(stage) : ''}</p>
         </>
       )}
-      {status === 'queued' && <p className="mt-1 text-sm text-text-muted">{Number.isFinite(queue) ? `Sizdan oldin ${queue} ta video bor. ` : ''}Tayyor bo'lganda Telegram'ga yozamiz.</p>}
-      {failed && <p className="mt-1 text-sm text-text-muted">Kreditlar hisobingizga qaytarildi.</p>}
+      {status === 'queued' && <p className="mt-1 text-sm text-text-muted">{Number.isFinite(queue) ? t('Sizdan oldin {n} ta video bor.', { n: queue }) + ' ' : ''}{t("Tayyor bo'lganda Telegram'ga yozamiz.")}</p>}
+      {failed && <p className="mt-1 text-sm text-text-muted">{t('Kreditlar hisobingizga qaytarildi.')}</p>}
     </div>
   )
 }
 
 /* PricingCard ------------------------------------------------------------------ */
 export function PricingCard({ name, who, credits, price, perReels, validDays = 90, perks = [], badge, highlighted, onBuy, loading, cta = 'Sotib olish' }) {
+  const t = useT()
   return (
     <div className={cx('relative flex flex-col rounded-lg bg-bg p-5 shadow-card', highlighted ? 'border-2 border-accent' : 'border border-border')}>
-      {badge && <span className="absolute -top-3 left-5 rounded-pill bg-accent px-2.5 py-0.5 text-xs font-semibold text-on-accent">{badge}</span>}
-      <h3 className="text-lg font-bold">{name}</h3>
-      {who && <p className="mt-0.5 text-sm text-text-muted">{who}</p>}
-      <p className="mt-2 flex items-center gap-2 text-sm text-text-muted"><CreditBadge value={credits} /> {validDays} kun amal qiladi</p>
-      <p className="mt-4 font-display text-xl font-extrabold">{price} <span className="text-base font-semibold text-text-muted">so'm</span></p>
-      <p className="text-sm text-text-muted">≈ {perReels} so'm / reels</p>
+      {badge && <span className="absolute -top-3 left-5 rounded-pill bg-accent px-2.5 py-0.5 text-xs font-semibold text-on-accent">{t(badge)}</span>}
+      <h3 className="text-lg font-bold">{t(name)}</h3>
+      {who && <p className="mt-0.5 text-sm text-text-muted">{t(who)}</p>}
+      <p className="mt-2 flex items-center gap-2 text-sm text-text-muted"><CreditBadge value={credits} /> {t('{n} kun amal qiladi', { n: validDays })}</p>
+      <p className="mt-4 font-display text-xl font-extrabold">{price} <span className="text-base font-semibold text-text-muted">{t("so'm")}</span></p>
+      <p className="text-sm text-text-muted">≈ {perReels} {t("so'm / reels")}</p>
       <ul className="mt-4 flex-1 space-y-1.5 text-sm">
-        {perks.map((p) => <li key={p} className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />{p}</li>)}
+        {perks.map((p) => <li key={p} className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />{t(p)}</li>)}
       </ul>
-      <Button className="mt-5" variant={highlighted ? 'primary' : 'secondary'} loading={loading} onClick={onBuy}>{cta}</Button>
+      <Button className="mt-5" variant={highlighted ? 'primary' : 'secondary'} loading={loading} onClick={onBuy}>{t(cta)}</Button>
     </div>
   )
 }
 
 /* FAQ ------------------------------------------------------------------------------ */
 export function Faq({ items }) {
+  const t = useT()
   return (
     <Accordion.Root type="single" collapsible className="divide-y divide-border rounded-lg border border-border">
       {items.map(({ q, a }) => (
         <Accordion.Item key={q} value={q}>
           <Accordion.Header>
             <Accordion.Trigger className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left font-semibold">
-              {q}
+              {t(q)}
               <ChevronDown className="size-4 shrink-0 text-text-muted transition-transform group-data-[state=open]:rotate-180" aria-hidden />
             </Accordion.Trigger>
           </Accordion.Header>
-          <Accordion.Content className="px-4 pb-4 text-sm text-text-muted">{a}</Accordion.Content>
+          <Accordion.Content className="px-4 pb-4 text-sm text-text-muted">{t(a)}</Accordion.Content>
         </Accordion.Item>
       ))}
     </Accordion.Root>
@@ -275,13 +284,16 @@ export function Faq({ items }) {
 }
 
 /* LanguageSwitcher -------------------------------------------------------------- */
-const LANGS = [['uz', 'UZ'], ['uz-Cyrl', 'ЎЗ'], ['ru', 'RU'], ['en', 'EN']]
+/** Interface language. Without props it drives the app-wide language; with props it is controlled. */
 export function LanguageSwitcher({ value, onChange }) {
+  const i18n = useI18n()
+  const current = value ?? i18n.lang
+  const choose = onChange ?? i18n.setLang
   return (
-    <div role="group" aria-label="Til" className="inline-flex rounded-pill bg-surface-2 p-0.5">
-      {LANGS.map(([code, label]) => (
-        <button key={code} type="button" lang={code} aria-pressed={value === code} onClick={() => onChange?.(code)}
-          className={cx('rounded-pill px-2.5 py-1 text-xs font-semibold', value === code ? 'bg-bg text-text shadow-card' : 'text-text-muted')}>
+    <div role="group" aria-label={i18n.t('Til')} className="inline-flex rounded-pill bg-surface-2 p-0.5">
+      {UI_LANGS.map(([code, label, html]) => (
+        <button key={code} type="button" lang={html} aria-pressed={current === code} onClick={() => choose(code)}
+          className={cx('rounded-pill px-2.5 py-1 text-xs font-semibold', current === code ? 'bg-bg text-text shadow-card' : 'text-text-muted')}>
           {label}
         </button>
       ))}

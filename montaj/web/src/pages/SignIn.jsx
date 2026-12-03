@@ -7,6 +7,7 @@ import * as api from '../data/api.js'
 import { qk } from '../data/queries.js'
 import { Button, Toast } from '../ui/index.jsx'
 import { Logo } from '../layout/Logo.jsx'
+import { useT, rich, errText } from '../i18n/index.jsx'
 
 export default function SignIn() {
   const nav = useNavigate()
@@ -14,12 +15,13 @@ export default function SignIn() {
   const qc = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState()
+  const t = useT()
   const next = sp.get('next')?.startsWith('/app') ? sp.get('next') : '/app'
 
   async function tg(widgetUser) {
     setBusy(true); setErr(undefined)
     try { const me = await api.loginWithTelegram(widgetUser); qc.setQueryData(qk.me, me); nav(next, { replace: true }) }
-    catch (e) { setErr(e.message) } finally { setBusy(false) }
+    catch (e) { setErr(errText(t, e)) } finally { setBusy(false) }
   }
   // Inside the Telegram Mini App the user is already known: sign in without a click.
   useEffect(() => { if (window.Telegram?.WebApp?.initData) tg() }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -43,15 +45,17 @@ export default function SignIn() {
     <main className="grid min-h-screen place-items-center bg-surface px-4">
       <div className="w-full max-w-sm rounded-lg bg-bg p-6 shadow-pop">
         <Link to="/"><Logo /></Link>
-        <h1 className="mt-6 text-xl font-extrabold">Kirish</h1>
-        <p className="mt-1 text-sm text-text-muted">Bitta hisob: sayt, Telegram bot va ilovada balansingiz bir xil.</p>
+        <h1 className="mt-6 text-xl font-extrabold">{t('Kirish')}</h1>
+        <p className="mt-1 text-sm text-text-muted">{t('Bitta hisob: sayt, Telegram bot va ilovada balansingiz bir xil.')}</p>
         {err && <div className="mt-4"><Toast kind="error">{err}</Toast></div>}
         <div className="mt-6 space-y-2">
-          {useWidget ? <div ref={widget} className="flex min-h-12 justify-center" aria-label="Telegram orqali kirish" />
-            : <Button size="lg" icon={Send} loading={busy} onClick={() => tg()}>Telegram orqali kirish</Button>}
-          <Button size="lg" variant="secondary" icon={Phone} disabled>Telefon raqam bilan (tez orada)</Button>
+          {useWidget ? <div ref={widget} className="flex min-h-12 justify-center" aria-label={t('Telegram orqali kirish')} />
+            : <Button size="lg" icon={Send} loading={busy} onClick={() => tg()}>{t('Telegram orqali kirish')}</Button>}
+          <Button size="lg" variant="secondary" icon={Phone} disabled>{t('Telefon raqam bilan (tez orada)')}</Button>
         </div>
-        <p className="mt-6 text-xs text-text-muted">Kirish orqali <Link className="underline" to="/oferta">foydalanish shartlari</Link> va <Link className="underline" to="/maxfiylik">maxfiylik siyosati</Link>ga rozilik bildirasiz.</p>
+        <p className="mt-6 text-xs text-text-muted">{rich(t('Kirish orqali {terms} va {privacy}ga rozilik bildirasiz.'), {
+          terms: <Link className="underline" to="/oferta">{t('foydalanish shartlari')}</Link>,
+          privacy: <Link className="underline" to="/maxfiylik">{t('maxfiylik siyosati')}</Link> })}</p>
       </div>
     </main>
   )

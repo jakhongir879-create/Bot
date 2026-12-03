@@ -184,7 +184,10 @@ export async function confirmFakePayment(paymentId) {
   }
   return p
 }
-export async function listPayments() { await wait(80); needUser(); return structuredClone(db.payments) }
+export async function listPayments() {
+  await wait(80); needUser()
+  return structuredClone(db.payments).map((p) => ({ ...p, packageName: p.packageSlug === TRIAL.slug ? 'Sinov' : PACKAGES.find((x) => x.slug === p.packageSlug)?.name }))
+}
 
 /* demo helper -------------------------------------------------------------- */
 export function _resetFake() { db = { user: null, credits: 0, montages: [], payments: [] }; save() }

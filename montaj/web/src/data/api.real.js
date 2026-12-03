@@ -116,6 +116,6 @@ export async function createPayment({ packageSlug, provider }) {
 }
 export const completeTestPayment = (id) => call('POST', `/payments/${id}/test-complete`)
 export async function listPayments() {
-  return (await call('GET', '/payments')).map((p) => ({ id: p.id, packageSlug: p.package_slug, provider: p.provider,
+  return (await call('GET', '/payments')).map((p) => ({ id: p.id, packageSlug: p.package_slug, packageName: p.package_name, provider: p.provider,
     amount: p.amount_tiyin / 100, status: p.status, createdAt: new Date(p.created_at).getTime() }))
 }

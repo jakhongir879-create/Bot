@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, RouterProvider } from 'react-router'
+import { I18nProvider } from './i18n/index.jsx'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import './styles/app.css'
 import Landing from './pages/Landing.jsx'
@@ -53,7 +54,9 @@ const qc = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <QueryClientProvider client={qc}>
-      <RouterProvider router={router} />
+      <I18nProvider>
+        <RouterProvider router={router} />
+      </I18nProvider>
     </QueryClientProvider>
   </StrictMode>
 )

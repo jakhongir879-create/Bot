@@ -6,6 +6,7 @@ import { BRAND } from '../brand.js'
 import { PricingCard, Faq, LanguageSwitcher } from '../ui/index.jsx'
 import { usePackages } from '../data/queries.js'
 import { formatSom, TRIAL, REELS_COST } from '../data/seed.js'
+import { useT } from '../i18n/index.jsx'
 
 const STEPS = [
   { icon: Upload, title: 'Videoni yuklang', text: 'Telefonda olingan xom video. Duduqlanish, «ee» va pauzalar bo\'lsa ham mayli.' },
@@ -23,15 +24,16 @@ const FEATURES = [
 
 export default function Landing() {
   const { data: pkgs } = usePackages()
+  const t = useT()
   return (
     <div className="bg-bg">
       <header className="mx-auto flex h-16 max-w-[var(--layout-site-max)] items-center justify-between gap-3 px-4">
         <Logo />
-        <nav aria-label="Sayt" className="flex items-center gap-4 text-sm font-semibold">
-          <a href="#narxlar" className="hidden text-text-muted hover:text-text sm:inline">Narxlar</a>
-          <a href="#savollar" className="hidden text-text-muted hover:text-text sm:inline">Savollar</a>
-          <span className="hidden sm:inline"><LanguageSwitcher value="uz" /></span>
-          <Link to="/kirish" className="rounded-md bg-accent px-4 py-2 text-on-accent hover:bg-accent-hover">Kirish</Link>
+        <nav aria-label={t('Sayt')} className="flex items-center gap-2 text-sm font-semibold sm:gap-4">
+          <a href="#narxlar" className="hidden text-text-muted hover:text-text sm:inline">{t('Narxlar')}</a>
+          <a href="#savollar" className="hidden text-text-muted hover:text-text sm:inline">{t('Savollar')}</a>
+          <LanguageSwitcher />
+          <Link to="/kirish" className="rounded-md bg-accent px-3 py-2 text-on-accent hover:bg-accent-hover sm:px-4">{t('Kirish')}</Link>
         </nav>
       </header>
 
@@ -39,35 +41,35 @@ export default function Landing() {
         {/* 1. Hero */}
         <section className="mx-auto grid max-w-[var(--layout-site-max)] items-center gap-10 px-4 py-12 md:grid-cols-2 md:py-16">
           <div>
-            <p className="text-sm font-semibold text-accent">O'zbek tilida gapiradigan bloger va bizneslar uchun</p>
-            <h1 className="mt-3 text-[clamp(2rem,5vw,3rem)] font-extrabold leading-tight">{BRAND.tagline}</h1>
-            <p className="mt-4 max-w-md text-lg text-text-muted">Xom videoni yuklang: pauzalari kesilgan, o'zbekcha subtitrli reels bir necha daqiqada tayyor. Obunasiz, narxi oldindan ko'rinadi.</p>
+            <p className="text-sm font-semibold text-accent">{t("O'zbek tilida gapiradigan bloger va bizneslar uchun")}</p>
+            <h1 className="mt-3 text-[clamp(2rem,5vw,3rem)] font-extrabold leading-tight">{t(BRAND.tagline)}</h1>
+            <p className="mt-4 max-w-md text-lg text-text-muted">{t("Xom videoni yuklang: pauzalari kesilgan, o'zbekcha subtitrli reels bir necha daqiqada tayyor. Obunasiz, narxi oldindan ko'rinadi.")}</p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link to="/kirish?next=/app/balans" className="inline-flex h-12 items-center rounded-md bg-accent px-6 font-semibold text-on-accent hover:bg-accent-hover">
-                Birinchi videoni {formatSom(TRIAL.price)} so'mga sinash
+                {t("Birinchi videoni {price} so'mga sinash", { price: formatSom(TRIAL.price) })}
               </Link>
-              <a href="#qanday" className="inline-flex h-12 items-center rounded-md bg-surface-2 px-6 font-semibold hover:bg-border">Qanday ishlaydi?</a>
+              <a href="#qanday" className="inline-flex h-12 items-center rounded-md bg-surface-2 px-6 font-semibold hover:bg-border">{t('Qanday ishlaydi?')}</a>
             </div>
           </div>
           <figure className="mx-auto w-full max-w-sm">
-            <img src="/product-s06.png" width="390" height="760" alt="Sozla ilovasi: o'zbekcha matnni tekshirish ekrani, kesiladigan pauzalar va «Tasdiqlash va montaj qilish» tugmasi"
+            <img src="/product-s06.png" width="390" height="760" alt={t("Sozla ilovasi: o'zbekcha matnni tekshirish ekrani, kesiladigan pauzalar va «Tasdiqlash va montaj qilish» tugmasi")}
               className="w-full rounded-lg border border-border shadow-pop" />
-            <figcaption className="mt-2 text-center text-xs text-text-muted">Haqiqiy ekran: montajdan oldin matnni o'zingiz tekshirasiz.</figcaption>
+            <figcaption className="mt-2 text-center text-xs text-text-muted">{t("Haqiqiy ekran: montajdan oldin matnni o'zingiz tekshirasiz.")}</figcaption>
           </figure>
         </section>
 
         {/* 2. The problem */}
         <section aria-labelledby="muammo" className="bg-surface py-14">
           <div className="mx-auto max-w-[var(--layout-site-max)] px-4">
-            <h2 id="muammo" className="text-xl font-extrabold">Tanish muammo?</h2>
+            <h2 id="muammo" className="text-xl font-extrabold">{t('Tanish muammo?')}</h2>
             <div className="mt-6 grid gap-4 md:grid-cols-2">
               <div className="rounded-lg bg-bg p-5 shadow-card">
-                <h3 className="font-bold">Obuna kartangizdan o'zi yechiladi</h3>
-                <p className="mt-1 text-sm text-text-muted">Ko'p montaj ilovalari hamma narsani oylik obuna ortiga qo'yadi, to'lovni esa ogohlantirmasdan yechadi. Pulni qaytarish esa qiyin.</p>
+                <h3 className="font-bold">{t("Obuna kartangizdan o'zi yechiladi")}</h3>
+                <p className="mt-1 text-sm text-text-muted">{t("Ko'p montaj ilovalari hamma narsani oylik obuna ortiga qo'yadi, to'lovni esa ogohlantirmasdan yechadi. Pulni qaytarish esa qiyin.")}</p>
               </div>
               <div className="rounded-lg bg-bg p-5 shadow-card">
-                <h3 className="font-bold">O'zbekchani tushunmaydi</h3>
-                <p className="mt-1 text-sm text-text-muted">Xorijiy ilovalar o'zbek tilini qo'llamaydi yoki subtitrni chalkashtiradi. Montaj bilan esa soatlar ketadi.</p>
+                <h3 className="font-bold">{t("O'zbekchani tushunmaydi")}</h3>
+                <p className="mt-1 text-sm text-text-muted">{t("Xorijiy ilovalar o'zbek tilini qo'llamaydi yoki subtitrni chalkashtiradi. Montaj bilan esa soatlar ketadi.")}</p>
               </div>
             </div>
           </div>
@@ -75,13 +77,13 @@ export default function Landing() {
 
         {/* 3. How it works */}
         <section id="qanday" aria-labelledby="qanday-h" className="mx-auto max-w-[var(--layout-site-max)] px-4 py-14">
-          <h2 id="qanday-h" className="text-xl font-extrabold">Uch qadam</h2>
+          <h2 id="qanday-h" className="text-xl font-extrabold">{t('Uch qadam')}</h2>
           <ol className="mt-6 grid gap-4 md:grid-cols-3">
             {STEPS.map(({ icon: I, title, text }, i) => (
               <li key={title} className="rounded-lg bg-surface p-5">
-                <span className="flex items-center gap-2 text-sm font-semibold text-text-muted"><I className="size-5 text-accent" aria-hidden />{i + 1}-qadam</span>
-                <h3 className="mt-2 text-lg font-bold">{title}</h3>
-                <p className="mt-1 text-sm text-text-muted">{text}</p>
+                <span className="flex items-center gap-2 text-sm font-semibold text-text-muted"><I className="size-5 text-accent" aria-hidden />{t('{n}-qadam', { n: i + 1 })}</span>
+                <h3 className="mt-2 text-lg font-bold">{t(title)}</h3>
+                <p className="mt-1 text-sm text-text-muted">{t(text)}</p>
               </li>
             ))}
           </ol>
@@ -90,13 +92,13 @@ export default function Landing() {
         {/* 4. Features: the fixes first */}
         <section aria-labelledby="nega" className="bg-surface py-14">
           <div className="mx-auto max-w-[var(--layout-site-max)] px-4">
-            <h2 id="nega" className="text-xl font-extrabold">Nega {BRAND.name}</h2>
+            <h2 id="nega" className="text-xl font-extrabold">{t('Nega {name}', { name: BRAND.name })}</h2>
             <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {FEATURES.map(({ icon: I, title, text }) => (
                 <li key={title} className="rounded-lg bg-bg p-5 shadow-card">
                   <I className="size-6 text-accent" aria-hidden />
-                  <h3 className="mt-3 font-bold">{title}</h3>
-                  <p className="mt-1 text-sm text-text-muted">{text}</p>
+                  <h3 className="mt-3 font-bold">{t(title)}</h3>
+                  <p className="mt-1 text-sm text-text-muted">{t(text)}</p>
                 </li>
               ))}
             </ul>
@@ -105,12 +107,12 @@ export default function Landing() {
 
         {/* 5. Pricing */}
         <section id="narxlar" aria-labelledby="narx-h" className="mx-auto max-w-[var(--layout-site-max)] px-4 py-14">
-          <h2 id="narx-h" className="text-xl font-extrabold">Narxlar</h2>
-          <p className="mt-1 text-text-muted">Obuna yo'q. Kredit olasiz, istalgan uslubga ishlatasiz. Reels: {REELS_COST} ⚡ dan.</p>
+          <h2 id="narx-h" className="text-xl font-extrabold">{t('Narxlar')}</h2>
+          <p className="mt-1 text-text-muted">{t("Obuna yo'q. Kredit olasiz, istalgan uslubga ishlatasiz. Reels: {n} ⚡ dan.", { n: REELS_COST })}</p>
           <div className="mt-6 flex flex-col gap-3 rounded-lg border-2 border-accent bg-accent-soft p-5 sm:flex-row sm:items-center">
             <Sparkles className="size-7 shrink-0 text-accent" aria-hidden />
-            <p className="flex-1"><strong>Birinchi video: {formatSom(TRIAL.price)} so'm.</strong> {TRIAL.credits} ⚡, bitta reels uchun yetadi. Suv belgisiz. Har hisobga bir marta.</p>
-            <Link to="/kirish?next=/app/balans" className="inline-flex h-10 items-center justify-center rounded-md bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">Sinab ko'rish</Link>
+            <p className="flex-1"><strong>{t("Birinchi video: {price} so'm.", { price: formatSom(TRIAL.price) })}</strong> {t('{n} ⚡, bitta reels uchun yetadi. Suv belgisiz. Har hisobga bir marta.', { n: TRIAL.credits })}</p>
+            <Link to="/kirish?next=/app/balans" className="inline-flex h-10 items-center justify-center rounded-md bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">{t("Sinab ko'rish")}</Link>
           </div>
           <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {pkgs?.map((p) => <PricingCard key={p.slug} name={p.name} who={p.who} credits={p.credits} price={formatSom(p.price)} validDays={p.validDays ?? 90}
@@ -121,7 +123,7 @@ export default function Landing() {
 
         {/* 6. FAQ */}
         <section id="savollar" aria-labelledby="faq-h" className="mx-auto max-w-2xl px-4 pb-14">
-          <h2 id="faq-h" className="mb-4 text-xl font-extrabold">Savollar</h2>
+          <h2 id="faq-h" className="mb-4 text-xl font-extrabold">{t('Savollar')}</h2>
           <Faq items={[
             { q: 'O\'zbekchani to\'g\'ri yozadimi?', a: 'Ko\'pincha ha, lekin hamma vaqt emas: sheva, shovqin va ruscha so\'zlar xato berishi mumkin. Shuning uchun montajdan oldin matnni o\'zingiz ko\'rasiz va tuzatasiz.' },
             { q: 'Qancha kutaman?', a: 'Bir daqiqalik video odatda bir necha daqiqada tayyor bo\'ladi. Kutib o\'tirish shart emas: tayyor bo\'lganda Telegram\'ga yuboramiz.' },
@@ -135,14 +137,14 @@ export default function Landing() {
 
         {/* 7. Final call to action */}
         <section className="bg-accent py-14 text-center text-on-accent">
-          <h2 className="px-4 text-xl font-extrabold">Birinchi videongizni bugun montaj qiling</h2>
-          <p className="mt-2 px-4">{formatSom(TRIAL.price)} so'm, obunasiz. Yoqmasa, boshqa hech narsa to'lamaysiz.</p>
-          <Link to="/kirish?next=/app/balans" className="mt-6 inline-flex h-12 items-center rounded-md bg-bg px-6 font-semibold text-text hover:bg-surface">Boshlash</Link>
+          <h2 className="px-4 text-xl font-extrabold">{t('Birinchi videongizni bugun montaj qiling')}</h2>
+          <p className="mt-2 px-4">{t("{price} so'm, obunasiz. Yoqmasa, boshqa hech narsa to'lamaysiz.", { price: formatSom(TRIAL.price) })}</p>
+          <Link to="/kirish?next=/app/balans" className="mt-6 inline-flex h-12 items-center rounded-md bg-bg px-6 font-semibold text-text hover:bg-surface">{t('Boshlash')}</Link>
         </section>
       </main>
 
       <footer className="border-t border-border py-8 text-center text-sm text-text-muted">
-        © 2026 {BRAND.name} · <Link to="/oferta" className="underline">Ommaviy oferta</Link> · <Link to="/maxfiylik" className="underline">Maxfiylik siyosati</Link>
+        © 2026 {BRAND.name} · <Link to="/oferta" className="underline">{t('Ommaviy oferta')}</Link> · <Link to="/maxfiylik" className="underline">{t('Maxfiylik siyosati')}</Link>
       </footer>
     </div>
   )

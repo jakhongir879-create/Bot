@@ -7,6 +7,7 @@ import * as api from '../../data/api.js'
 import { qk, useStyles } from '../../data/queries.js'
 import { Dropzone } from '../../ui/index.jsx'
 import { PageHeader } from '../../layout/PageHeader.jsx'
+import { useT, errText } from '../../i18n/index.jsx'
 
 const MAX_SEC = { reels: 180, youtube: 1800 } // same limits as the server
 const MAX_BYTES = 500 * 1024 * 1024
@@ -33,16 +34,17 @@ export default function Upload() {
   const [error, setError] = useState()
   const [fileName, setFileName] = useState()
   const abortRef = useRef(null)
+  const t = useT()
 
   async function onFiles(files) {
     const file = files?.[0]
     if (!file) return
     setError(undefined)
-    if (!OK_TYPES.includes(file.type) && !/\.(mp4|mov)$/i.test(file.name)) return setError('Faqat MP4 yoki MOV fayl qabul qilinadi.')
-    if (file.size > MAX_BYTES) return setError('Fayl 500 MB dan katta. Sifatini pasaytirib qayta yuklang.')
+    if (!OK_TYPES.includes(file.type) && !/\.(mp4|mov)$/i.test(file.name)) return setError(t('Faqat MP4 yoki MOV fayl qabul qilinadi.'))
+    if (file.size > MAX_BYTES) return setError(t('Fayl 500 MB dan katta. Sifatini pasaytirib qayta yuklang.'))
     const sec = await videoDuration(file)
     const max = MAX_SEC[type] ?? MAX_SEC.reels
-    if (sec && sec > max) return setError(`Video ${Math.ceil(sec / 60)} daqiqa. ${type === 'youtube' ? 'YouTube dars uchun 30' : 'Reels uchun 3'} daqiqagacha bo'lishi kerak.`)
+    if (sec && sec > max) return setError(t(type === 'youtube' ? "Video {n} daqiqa. YouTube dars uchun 30 daqiqagacha bo'lishi kerak." : "Video {n} daqiqa. Reels uchun 3 daqiqagacha bo'lishi kerak.", { n: Math.ceil(sec / 60) }))
     let m
     const ctrl = new AbortController(); abortRef.current = ctrl
     try {
@@ -55,22 +57,22 @@ export default function Upload() {
     } catch (e) {
       if (m) api.cancelMontage(m.id).catch(() => {}) // a failed draft must not block the 3-active limit
       setState('empty'); setProgress(0)
-      setError(ctrl.signal.aborted ? 'Yuklash bekor qilindi.' : e.message || 'Yuklashda xato. Internetni tekshirib, qayta urinib ko\'ring.')
+      setError(ctrl.signal.aborted ? t('Yuklash bekor qilindi.') : errText(t, e))
     } finally { abortRef.current = null }
   }
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader back={`/app/yangi/${type}`} step="3-qadam · 3" title="Videoni yuklang" sub={chosen ? `Uslub: ${chosen.name}. Xato, pauza va takrorlar bo'lsa ham mayli, ularni kesamiz.` : undefined} />
-      <Dropzone state={state} progress={progress} fileName={fileName} error={error} onFiles={onFiles} onCancel={() => abortRef.current?.abort()} />
+      <PageHeader back={`/app/yangi/${type}`} step={t('{n}-qadam · 3', { n: 3 })} title={t('Videoni yuklang')} sub={chosen ? t("Uslub: {name}. Xato, pauza va takrorlar bo'lsa ham mayli, ularni kesamiz.", { name: t(chosen.name) }) : undefined} />
+      <Dropzone state={state} progress={progress} fileName={fileName} error={error} onFiles={onFiles} onCancel={() => abortRef.current?.abort()} hint={type === 'youtube' ? 'MP4 yoki MOV · 30 daqiqagacha' : 'MP4 yoki MOV · 3 daqiqagacha'} />
       <aside className="mt-5 flex gap-3 rounded-lg bg-surface p-4 text-sm">
         <Lightbulb className="size-5 shrink-0 text-credit" aria-hidden />
         <div>
-          <p className="font-semibold">Yaxshi natija uchun</p>
+          <p className="font-semibold">{t('Yaxshi natija uchun')}</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-4 text-text-muted">
-            <li>Telefonni tik ushlang, yuzingiz yorug' tomonda bo'lsin.</li>
-            <li>Birinchi gapdan asosiy fikrni ayting: salomlashish shart emas.</li>
-            <li>Mikrofon yaqin bo'lsa, subtitr aniqroq chiqadi.</li>
+            <li>{t("Telefonni tik ushlang, yuzingiz yorug' tomonda bo'lsin.")}</li>
+            <li>{t('Birinchi gapdan asosiy fikrni ayting: salomlashish shart emas.')}</li>
+            <li>{t("Mikrofon yaqin bo'lsa, subtitr aniqroq chiqadi.")}</li>
           </ul>
         </div>
       </aside>

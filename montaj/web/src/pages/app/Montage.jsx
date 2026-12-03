@@ -9,6 +9,7 @@ import { TranscriptEditor, ProgressCard, Button, EmptyState, Toast } from '../..
 import { PageHeader } from '../../layout/PageHeader.jsx'
 import * as RadioGroup from '@radix-ui/react-radio-group'
 import { forScript } from '../../lib/translit.js'
+import { useT, errText, rich } from '../../i18n/index.jsx'
 
 const toSec = (t) => t.split(':').reduce((a, b) => a * 60 + Number(b), 0)
 const srtTime = (s) => {
@@ -33,6 +34,7 @@ export default function Montage() {
   const qc = useQueryClient()
   const { data: m, isLoading, error } = useMontage(id)
   const { data: me } = useMe()
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState()
   const [videoUrl, setVideoUrl] = useState()
@@ -43,7 +45,7 @@ export default function Montage() {
     if (s.timer) { clearTimeout(s.timer); s.timer = null }
     if (s.latest) {
       const body = s.latest; s.latest = null
-      s.chain = s.chain.then(() => api.saveTranscript(id, body)).then(() => { s.failed = null }, (e) => { s.failed = e; setMsg({ kind: 'error', text: e.message }) })
+      s.chain = s.chain.then(() => api.saveTranscript(id, body)).then(() => { s.failed = null }, (e) => { s.failed = e; setMsg({ kind: 'error', text: errText(t, e) }) })
     }
     return s.chain
   }
@@ -59,14 +61,14 @@ export default function Montage() {
   const refresh = () => { qc.invalidateQueries({ queryKey: qk.montage(id) }); qc.invalidateQueries({ queryKey: qk.me }); qc.invalidateQueries({ queryKey: qk.montages }) }
 
   if (isLoading) return <div className="mx-auto max-w-2xl space-y-3" aria-busy="true"><div className="h-8 w-1/2 animate-pulse rounded-md bg-surface-2" /><div className="h-40 animate-pulse rounded-lg bg-surface-2" /></div>
-  if (error) return <EmptyState icon={AlertCircle} title="Montaj topilmadi" text="Havola eskirgan yoki bu montaj boshqa hisobga tegishli." action={<Button onClick={() => nav('/app')}>Bosh sahifa</Button>} />
+  if (error) return <EmptyState icon={AlertCircle} title={t('Montaj topilmadi')} text={t('Havola eskirgan yoki bu montaj boshqa hisobga tegishli.')} action={<Button onClick={() => nav('/app')}>{t('Bosh sahifa')}</Button>} />
 
-  const title = `${m.title} · ${m.styleName}`
+  const title = `${m.title} · ${t(m.styleName)}`
 
   async function run(fn, ok) {
     setBusy(true); setMsg(undefined)
     try { const r = await fn(); refresh(); if (ok) setMsg({ kind: 'success', text: ok }); return r }
-    catch (e) { setMsg({ kind: 'error', text: e.message, code: e.code }) }
+    catch (e) { setMsg({ kind: 'error', text: errText(t, e), code: e.code }) }
     finally { setBusy(false) }
   }
 
@@ -75,25 +77,25 @@ export default function Montage() {
     const loading = m.status !== 'awaiting_approval'
     return (
       <div className="mx-auto max-w-2xl">
-        <PageHeader title="Matnni tekshiring" sub="Subtitr va ekrandagi yozuvlar shu matndan olinadi. Xato so'zni tuzating, kesilgan bo'lakni kerak bo'lsa qaytaring." />
-        {msg && <div className="mb-3"><Toast kind={msg.kind}>{msg.text}{msg.code === 'no_credits' && <> · <Link className="underline" to="/app/balans">To'ldirish</Link></>}</Toast></div>}
+        <PageHeader title={t('Matnni tekshiring')} sub={t("Subtitr va ekrandagi yozuvlar shu matndan olinadi. Xato so'zni tuzating, kesilgan bo'lakni kerak bo'lsa qaytaring.")} />
+        {msg && <div className="mb-3"><Toast kind={msg.kind}>{msg.text}{msg.code === 'no_credits' && <> · <Link className="underline" to="/app/balans">{t("To'ldirish")}</Link></>}</Toast></div>}
         {!loading && (
           <fieldset className="mb-4 rounded-lg bg-surface p-4">
-            <legend className="sr-only">Subtitr yozuvi</legend>
+            <legend className="sr-only">{t('Subtitr yozuvi')}</legend>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="text-sm font-semibold" aria-hidden>Subtitr yozuvi</span>
-              <RadioGroup.Root aria-label="Subtitr yozuvi" value={m.script ?? 'latin'} className="inline-flex rounded-pill bg-surface-2 p-0.5"
+              <span className="text-sm font-semibold" aria-hidden>{t('Subtitr yozuvi')}</span>
+              <RadioGroup.Root aria-label={t('Subtitr yozuvi')} value={m.script ?? 'latin'} className="inline-flex rounded-pill bg-surface-2 p-0.5"
                 onValueChange={(script) => {
                   qc.setQueryData(qk.montage(id), { ...m, script })
-                  api.setMontageOptions(id, { script }).catch((e) => setMsg({ kind: 'error', text: e.message }))
+                  api.setMontageOptions(id, { script }).catch((e) => setMsg({ kind: 'error', text: errText(t, e) }))
                 }}>
-                {[['latin', 'Lotin'], ['cyrillic', 'Кирилл']].map(([v, l]) => (
+                {[['latin', t('Lotin')], ['cyrillic', 'Кирилл']].map(([v, l]) => (
                   <RadioGroup.Item key={v} value={v} className="rounded-pill px-3 py-1 text-sm font-semibold text-text-muted data-[state=checked]:bg-bg data-[state=checked]:text-text data-[state=checked]:shadow-card">{l}</RadioGroup.Item>
                 ))}
               </RadioGroup.Root>
             </div>
             {m.script === 'cyrillic' && (draft ?? m.transcript ?? []).find((s) => !s.cut) && (
-              <p className="mt-2 text-sm text-text-muted">Videoda shunday chiqadi: <span lang="uz-Cyrl" className="font-semibold text-text">«{forScript((draft ?? m.transcript ?? []).find((s) => !s.cut).text, 'cyrillic')}»</span>. Matnni lotinda tahrirlayvering.</p>
+              <p className="mt-2 text-sm text-text-muted">{rich(t('Videoda shunday chiqadi: {sample}. Matnni lotinda tahrirlayvering.'), { sample: <span lang="uz-Cyrl" className="font-semibold text-text">«{forScript((draft ?? m.transcript ?? []).find((s) => !s.cut).text, 'cyrillic')}»</span> })}</p>
             )}
           </fieldset>
         )}
@@ -117,9 +119,9 @@ export default function Montage() {
           })}
         />
         {!loading && me && me.balance < m.cost && (
-          <p className="mt-3 text-sm text-danger">Kredit yetarli emas. <Link className="font-semibold underline" to="/app/balans">Balansni to'ldiring</Link>, matn saqlanib turadi.</p>
+          <p className="mt-3 text-sm text-danger">{rich(t("Kredit yetarli emas. {topup}, matn saqlanib turadi."), { topup: <Link className="font-semibold underline" to="/app/balans">{t("Balansni to'ldiring")}</Link> })}</p>
         )}
-        <button type="button" disabled={busy} onClick={() => run(async () => { await api.cancelMontage(id); nav('/app') })} className="mt-4 text-sm font-semibold text-text-muted underline">Bekor qilish (kredit yechilmaydi)</button>
+        <button type="button" disabled={busy} onClick={() => run(async () => { await api.cancelMontage(id); nav('/app') })} className="mt-4 text-sm font-semibold text-text-muted underline">{t('Bekor qilish (kredit yechilmaydi)')}</button>
       </div>
     )
   }
@@ -128,9 +130,9 @@ export default function Montage() {
   if (m.status === 'queued' || m.status === 'rendering' || m.status === 'failed') {
     return (
       <div className="mx-auto max-w-2xl space-y-4">
-        <PageHeader title={m.status === 'failed' ? 'Montaj chiqmadi' : 'Montaj qilinmoqda'} sub={m.status === 'failed' ? 'Bu bizning tomondagi xato. Kreditlaringiz qaytarildi.' : 'Sahifani yopsangiz ham bo\'ladi: tayyor bo\'lganda Telegram\'ga yozamiz.'} />
+        <PageHeader title={t(m.status === 'failed' ? 'Montaj chiqmadi' : 'Montaj qilinmoqda')} sub={t(m.status === 'failed' ? 'Bu bizning tomondagi xato. Kreditlaringiz qaytarildi.' : 'Sahifani yopsangiz ham bo\'ladi: tayyor bo\'lganda Telegram\'ga yozamiz.')} />
         <ProgressCard title={title} status={m.status} progress={m.progress} stage={m.stage} queue={m.queue} />
-        {m.status === 'failed' && <Button onClick={() => nav('/app')}>Qayta urinish</Button>}
+        {m.status === 'failed' && <Button onClick={() => nav('/app')}>{t('Qayta urinish')}</Button>}
       </div>
     )
   }
@@ -143,28 +145,28 @@ export default function Montage() {
       <div className="mx-auto grid max-w-4xl gap-6 md:grid-cols-[minmax(0,320px)_1fr]">
         <div className={`relative mx-auto w-full overflow-hidden rounded-lg bg-overlay ${m.type === 'youtube' ? 'aspect-video' : 'aspect-[9/16] max-w-[260px] md:max-w-none'}`}>
           {videoUrl ? (
-            <video src={videoUrl} controls playsInline preload="metadata" className="absolute inset-0 size-full object-contain" aria-label={`${title} videosi`}
+            <video src={videoUrl} controls playsInline preload="metadata" className="absolute inset-0 size-full object-contain" aria-label={t('{title} videosi', { title })}
               onError={() => api.getDownloadUrl(m.id).then((u) => u && u !== videoUrl && setVideoUrl(u)).catch(() => {})} />
           ) : (
             <div className="absolute inset-0 grid place-items-center bg-gradient-to-b from-surface-2 to-border text-center">
-              <div><Film className="mx-auto size-10 text-text-muted" aria-hidden /><p className="mt-2 px-6 text-sm text-text-muted">{api.isFake ? 'Demo rejim: haqiqiy video server bilan chiqadi' : 'Video yuklanmoqda…'}</p></div>
+              <div><Film className="mx-auto size-10 text-text-muted" aria-hidden /><p className="mt-2 px-6 text-sm text-text-muted">{t(api.isFake ? 'Demo rejim: haqiqiy video server bilan chiqadi' : 'Video yuklanmoqda…')}</p></div>
             </div>
           )}
         </div>
         <div>
-          <PageHeader back="/app/tarix" title="Video tayyor" sub={`${title}. Yana ${daysLeft} kun saqlanadi, keyin o'chiriladi: yuklab oling.`} />
+          <PageHeader back="/app/tarix" title={t('Video tayyor')} sub={`${title}. ` + t("Yana {n} kun saqlanadi, keyin o'chiriladi: yuklab oling.", { n: daysLeft })} />
           {msg && <div className="mb-3"><Toast kind={msg.kind}>{msg.text}</Toast></div>}
           <div className="flex flex-wrap gap-2">
-            <Button icon={Download} disabled={!videoUrl} onClick={async () => { window.location.href = await api.getDownloadUrl(m.id) }}>Yuklab olish</Button>
-            {srtUrl && <a href={srtUrl} download={`${m.title}.srt`} className="inline-flex h-10 items-center gap-2 rounded-md bg-surface-2 px-4 text-sm font-semibold hover:bg-border"><FileText className="size-4" aria-hidden />Subtitr (.srt)</a>}
-            {api.downloadSrt && <Button variant="secondary" icon={FileText} onClick={() => api.downloadSrt(m.id, `${m.title}.srt`).catch((e) => setMsg({ kind: 'error', text: e.message }))}>Subtitr (.srt)</Button>}
+            <Button icon={Download} disabled={!videoUrl} onClick={async () => { window.location.href = await api.getDownloadUrl(m.id) }}>{t('Yuklab olish')}</Button>
+            {srtUrl && <a href={srtUrl} download={`${m.title}.srt`} className="inline-flex h-10 items-center gap-2 rounded-md bg-surface-2 px-4 text-sm font-semibold hover:bg-border"><FileText className="size-4" aria-hidden />{t('Subtitr (.srt)')}</a>}
+            {api.downloadSrt && <Button variant="secondary" icon={FileText} onClick={() => api.downloadSrt(m.id, `${m.title}.srt`).catch((e) => setMsg({ kind: 'error', text: errText(t, e) }))}>{t('Subtitr (.srt)')}</Button>}
           </div>
           <section aria-labelledby="fix-h" className="mt-6 rounded-lg bg-surface p-4">
-            <h2 id="fix-h" className="flex items-center gap-2 font-semibold"><Wrench className="size-4" aria-hidden />Subtitrda xato bormi?</h2>
-            <p className="mt-1 text-sm text-text-muted">Matnni qayta oching: xato so'zni tuzating yoki kesilgan bo'lakni qaytaring, keyin video qayta montaj qilinadi. Bu videoning birinchi qayta montaji bepul, keyingilari 10 ⚡. Kredit faqat tasdiqlaganingizda yechiladi.</p>
+            <h2 id="fix-h" className="flex items-center gap-2 font-semibold"><Wrench className="size-4" aria-hidden />{t('Subtitrda xato bormi?')}</h2>
+            <p className="mt-1 text-sm text-text-muted">{t("Matnni qayta oching: xato so'zni tuzating yoki kesilgan bo'lakni qaytaring, keyin video qayta montaj qilinadi. Bu videoning birinchi qayta montaji bepul, keyingilari 10 ⚡. Kredit faqat tasdiqlaganingizda yechiladi.")}</p>
             <Button className="mt-3" variant="secondary" loading={busy}
               onClick={async () => { const f = await run(() => api.requestFix(id)); if (f) nav(`/app/montaj/${f.id}`) }}>
-              Matnni tahrirlab qayta montaj qilish
+              {t('Matnni tahrirlab qayta montaj qilish')}
             </Button>
           </section>
         </div>
@@ -173,5 +175,5 @@ export default function Montage() {
   }
 
   // cancelled / expired
-  return <EmptyState icon={XCircle} title={m.status === 'expired' ? 'Video muddati tugagan' : 'Montaj bekor qilingan'} text={m.status === 'expired' ? 'Videolar 7 kun saqlanadi.' : 'Kredit yechilmagan.'} action={<Button onClick={() => nav('/app')}>Yangi montaj</Button>} />
+  return <EmptyState icon={XCircle} title={t(m.status === 'expired' ? 'Video muddati tugagan' : 'Montaj bekor qilingan')} text={t(m.status === 'expired' ? 'Videolar 7 kun saqlanadi.' : 'Kredit yechilmagan.')} action={<Button onClick={() => nav('/app')}>{t('Yangi montaj')}</Button>} />
 }
