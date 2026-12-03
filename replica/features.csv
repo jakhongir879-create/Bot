@@ -1,15 +1,15 @@
 feature,area,priority,original,clone,notes
-Kirish: Telegram orqali (bot / Mini App),auth,must,yes,no,asosiy kanal; bitta hisob hamma qurilmada
+Kirish: Telegram orqali (bot / Mini App),auth,must,yes,partial,asosiy kanal; bitta hisob hamma qurilmada | S02 UI; UI done; fake data layer until /replica-backend
 Kirish: telefon raqam + SMS kod,auth,should,yes,no,SMS provayder kerak (Eskiz/PlayMobile)
 Kirish: Apple / Google,auth,could,yes,no,mobil ilovalar bilan birga
-Bitta hisob va balans hamma platformada,auth,must,yes,no,Telegram user_id asosiy kalit
-Montaj turini tanlash (Reels / YouTube / Blog / Podkast / Subtitr),montaj,must,yes,no,
-Stil tanlash (har stilning narxi va namunasi bilan),montaj,must,yes,no,stillar o'zimizniki bo'ladi; ularniki emas
-Video yuklash (MP4/MOV 3 daqiqagacha),upload,must,yes,no,Telegram bot fayl limiti 20 MB (Bot API) — katta fayl uchun veb yuklash yoki local Bot API server
+Bitta hisob va balans hamma platformada,auth,must,yes,partial,Telegram user_id asosiy kalit | web only so far
+Montaj turini tanlash (Reels / YouTube / Blog / Podkast / Subtitr),montaj,must,yes,partial,"S03 done; Reels+YouTube active, rest 'coming soon'"
+Stil tanlash (har stilning narxi va namunasi bilan),montaj,must,yes,partial,stillar o'zimizniki bo'ladi; ularniki emas | S04 done with 3 own styles; sample videos not rendered yet
+Video yuklash (MP4/MOV 3 daqiqagacha),upload,must,yes,partial,Telegram bot fayl limiti 20 MB (Bot API) — katta fayl uchun veb yuklash yoki local Bot API server | S05: type/size/length checks on device; real R2 upload in backend
 Ovozli xabardan montaj (yuzsiz stillar),upload,should,yes,no,
 Bir nechta qism (hook + asosiy + CTA) ni ketma-ket ulash,upload,should,yes,no,
 O'zbek nutqini matnga aylantirish (STT),ai,must,yes,no,eng qiyin qism: o'zbek STT sifati
-Matnni ko'rib chiqish va tuzatish (tasdiqlash bosqichi),montaj,must,yes,no,quvvat faqat tasdiqdan keyin yechiladi
+Matnni ko'rib chiqish va tuzatish (tasdiqlash bosqichi),montaj,must,yes,partial,quvvat faqat tasdiqdan keyin yechiladi | S06 edit/restore/autosave; UI done; fake data layer until /replica-backend
 Pauza va takrorlarni avtomatik kesish,ai,must,yes,no,so'z vaqtlari (word timestamps) asosida
 Subtitr qo'yish (so'zma-so'z vaqtida),render,must,yes,no,
 Hook sarlavhani katta matn qilib chiqarish,render,should,yes,no,
@@ -19,28 +19,28 @@ Stok B-roll (Pexels/Pixabay API),render,should,yes,no,rasmiy API orqali
 AI B-roll (matndan rasm/klip generatsiya),ai,could,yes,no,qimmat; tashqi API
 Suv belgisisiz tayyor video,render,must,yes,no,
 Tayyor videoni Telegramda yuborish + tayyor bo'lganda xabar,notifications,must,yes,no,
-Navbat (queue) va paketga qarab ustuvorlik,backend,must,yes,no,render ish navbati
-Cheklovlar: 3 ta parallel montaj; 24 soatda 20 video,backend,should,yes,no,
-Har reelsga 1 bepul tuzatish,montaj,should,yes,no,
+Navbat (queue) va paketga qarab ustuvorlik,backend,must,yes,partial,render ish navbati | S07 shows queue position; real queue in backend
+Cheklovlar: 3 ta parallel montaj; 24 soatda 20 video,backend,should,yes,partial,3-active limit in fake API; 24h limit in backend
+Har reelsga 1 bepul tuzatish,montaj,should,yes,partial,"S08 fix request, 1 free then 10 credits; UI done; fake data layer until /replica-backend"
 Studio: tayyor videoda matn/rang/shrift/musiqani o'zgartirish,editor,should,yes,no,
 Subtitr muharriri (20+ uslub; matn/shrift/rang/joy),editor,should,yes,no,
 Editor: kesish / maska / snapping / matn,editor,could,yes,no,katta ish — keyinroq
-.srt yuklab olish,editor,should,yes,no,oson
+.srt yuklab olish,editor,should,yes,yes,oson | S08 generates .srt from the approved transcript
 Podkastdan lavhalarni avtomatik topish va 9:16 kesish,ai,should,yes,no,LLM bilan lavha tanlash + yuzni kadrlash
 Matndan AI video,ai,could,yes,no,
 AI chat (referens video uslubini o'rganish),ai,could,yes,no,juda murakkab — keyinroq
-Quvvat (kredit) balansi,billing,must,yes,no,
-Quvvat paketlari (30 kun amal qiladi),billing,must,yes,no,narxlar o'zimizniki
+Quvvat (kredit) balansi,billing,must,yes,partial,header badge + S15; UI done; fake data layer until /replica-backend
+Quvvat paketlari (30 kun amal qiladi),billing,must,yes,partial,narxlar o'zimizniki | S15 UI; expiry in backend
 Sinov montaji arzon narxda (har hisob/karta uchun 1 marta),billing,should,yes,no,
-To'lov: Click / Payme / Uzum (yoki agregator),billing,must,yes,no,merchant shartnoma kerak
-Montaj chiqmasa quvvat avtomatik qaytishi,billing,must,yes,no,
+To'lov: Click / Payme / Uzum (yoki agregator),billing,must,yes,partial,merchant shartnoma kerak | S15 provider picker; fake instant payment
+Montaj chiqmasa quvvat avtomatik qaytishi,billing,must,yes,partial,fake API refunds on failure; S07 failed state
 Taklif (referal) dasturi 5/10/15%,growth,could,yes,no,
-Montajlar tarixi (7 kun saqlanadi),library,must,yes,no,
-Hisobni o'chirish,auth,must,yes,no,App Store talabi
+Montajlar tarixi (7 kun saqlanadi),library,must,yes,partial,S16 done; expiry shown on S08
+Hisobni o'chirish,auth,must,yes,partial,App Store talabi | S18 with confirm; UI done; fake data layer until /replica-backend
 Kompyuter ilovasi (Mac/Windows),platform,could,yes,no,veb ilova yetarli bo'lishi mumkin
 iOS / Android ilovalar,platform,could,yes,no,2-bosqich
 Premiere Pro paneli (subtitr),platform,could,yes,skip,alohida mahsulot — doiradan tashqarida
-UZ / Кирилл / RU / EN interfeys,i18n,should,yes,no,
+UZ / Кирилл / RU / EN interfeys,i18n,should,yes,partial,switcher only; Uzbek Latin strings
 SEO sahifalar: sohalar / hooklar / blog,marketing,could,yes,no,kontent o'zimiz yozamiz
 Montiy stillari dizayni va shriftlar to'plami,content,skip,yes,skip,ofertaning 7.4-bandi: ularniki; o'z stillarimizni yaratamiz
 Montiy musiqa kutubxonasi,content,skip,yes,skip,uchinchi shaxs litsenziyasi (7.3); o'zimiz litsenziya olamiz
