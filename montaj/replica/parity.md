@@ -29,7 +29,7 @@ Only the public landing page could be compared: Montiy's app screens need a logi
 ## Missing, in build order
 - [must] ai: O'zbek nutqini matnga aylantirish (STT), partial  (eng qiyin qism: o'zbek STT sifati | ElevenLabs Scribe driver written; NOT yet run with a real key; fake STT in dev/tests)
 - [must] billing: To'lov: Click / Payme / Uzum (yoki agregator), partial  (merchant shartnoma kerak | Payme JSON-RPC + Click prepare/complete written and tested with simulated calls; needs the providers' sandbox before launch; Uzum not done)
-- [must] montaj: Montaj turini tanlash (Reels / YouTube / Blog / Podkast / Subtitr), partial  (S03 done; Reels, YouTube, Podkast, Subtitr active; Blog 'coming soon')
+- [must] montaj: Montaj turini tanlash (Reels / YouTube / Blog / Podkast / Subtitr), done  (S03 done; Reels, YouTube, Podkast, Subtitr and Vlog active)
 - [must] montaj: Stil tanlash (har stilning narxi va namunasi bilan), partial  (stillar o'zimizniki bo'ladi; ularniki emas | S04 done with 3 own styles; sample videos not rendered yet)
 - [must] notifications: Tayyor videoni Telegramda yuborish + tayyor bo'lganda xabar, partial  (notify job sends text/video; tested only with an intercepted API, not a live bot)
 - [must] render: Fon musiqasi (litsenziyali kutubxona), done  (o'z kutubxonamiz yoki ochiq litsenziyali | 3 own synthesised tracks, per-style default, user choice, sidechain ducking)

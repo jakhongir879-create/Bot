@@ -10,7 +10,7 @@ import { Dropzone, Button } from '../../ui/index.jsx'
 import { PageHeader } from '../../layout/PageHeader.jsx'
 import { useT, errText } from '../../i18n/index.jsx'
 
-const MAX_SEC = { reels: 180, youtube: 1800, subtitle: 1800, podcast: 5400 } // same limits as the server
+const MAX_SEC = { reels: 180, youtube: 1800, subtitle: 1800, podcast: 5400, blog: 600 } // same limits as the server
 const MAX_BYTES = 500 * 1024 * 1024
 const OK_TYPES = ['video/mp4', 'video/quicktime']
 
@@ -72,6 +72,7 @@ export default function Upload() {
   }
 
   async function onFiles(files) {
+    if (type === 'blog') return onVlogFiles([...(files ?? [])])
     const file = files?.[0]
     if (!file) return
     setError(undefined)
@@ -80,6 +81,17 @@ export default function Upload() {
       if (sec && sec > max) return setError(tooLong(sec))
     } catch (msg) { return setError(msg) }
     await start([{ file, role: 'main' }])
+  }
+
+  /** Vlog: up to 10 clips in the order picked, 10 minutes in all. */
+  async function onVlogFiles(list) {
+    if (!list.length) return
+    setError(undefined)
+    if (list.length > 10) return setError(t('Vlog uchun 10 tagacha video tanlang.'))
+    let total = 0
+    try { for (const f of list) total += (await check(f)) ?? 0 } catch (msg) { return setError(msg) }
+    if (total > max) return setError(t("Videolar jami {n} daqiqa. Vlog uchun 10 daqiqagacha bo'lishi kerak.", { n: Math.ceil(total / 60) }))
+    await start(list.map((file) => ({ file, role: 'main' })))
   }
 
   async function onRef(file) {
@@ -114,7 +126,7 @@ export default function Upload() {
           ))}
         </RadioGroup.Root>
       )}
-      {state === 'empty' && type !== 'podcast' && (
+      {state === 'empty' && type !== 'podcast' && type !== 'blog' && (
         <div className="mb-4 flex items-center gap-3 rounded-lg border border-dashed border-border p-3">
           <Sparkles className="size-5 shrink-0 text-primary" aria-hidden />
           <div className="min-w-0 flex-1">
@@ -152,7 +164,8 @@ export default function Upload() {
           </div>
         </section>
       ) : (
-        <Dropzone state={state} progress={progress} fileName={fileName} error={error} onFiles={onFiles} onCancel={() => abortRef.current?.abort()} hint={type === 'reels' ? 'MP4 yoki MOV · 3 daqiqagacha' : type === 'podcast' ? 'MP4 yoki MOV · 90 daqiqagacha' : 'MP4 yoki MOV · 30 daqiqagacha'} />
+        <Dropzone state={state} progress={progress} fileName={fileName} error={error} onFiles={onFiles} onCancel={() => abortRef.current?.abort()} multiple={type === 'blog'}
+          hint={type === 'reels' ? 'MP4 yoki MOV · 3 daqiqagacha' : type === 'podcast' ? 'MP4 yoki MOV · 90 daqiqagacha' : type === 'blog' ? 'Bir nechta video birdaniga · 10 tagacha' : 'MP4 yoki MOV · 30 daqiqagacha'} />
       )}
       <aside className="mt-5 flex gap-3 rounded-lg bg-surface p-4 text-sm">
         <Lightbulb className="size-5 shrink-0 text-credit" aria-hidden />

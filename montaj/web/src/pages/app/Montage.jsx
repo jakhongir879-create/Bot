@@ -87,7 +87,7 @@ export default function Montage() {
   }
 
   // S06 -----------------------------------------------------------------
-  const cap = { look: 'klassik', pos: 'past', on: m.styleSlug !== 'dars', ...m.caption }
+  const cap = { look: 'klassik', pos: 'past', on: !['dars', 'vlog'].includes(m.styleSlug), ...m.caption }
   const lookSummary = cap.on
     ? `${t(LOOKS.find((l) => l.id === cap.look)?.name ?? 'Klassik')}, ${t({ tepa: 'tepada', orta: "o'rtada", past: 'pastda' }[cap.pos] ?? 'pastda')}`
     : t("yo'q")
@@ -95,7 +95,9 @@ export default function Montage() {
     const loading = m.status !== 'awaiting_approval'
     return (
       <div className="mx-auto max-w-2xl">
-        <PageHeader title={t('Matnni tekshiring')} sub={t("Subtitr va ekrandagi yozuvlar shu matndan olinadi. Xato so'zni tuzating, kesilgan bo'lakni kerak bo'lsa qaytaring.")} />
+        {m.type === 'blog'
+          ? <PageHeader title={t('Lavhalarni tekshiring')} sub={t("Har bir videodan qisqa lavha olindi. Keraksizini kesing, kesilgan davomini kerak bo'lsa qaytaring.")} />
+          : <PageHeader title={t('Matnni tekshiring')} sub={t("Subtitr va ekrandagi yozuvlar shu matndan olinadi. Xato so'zni tuzating, kesilgan bo'lakni kerak bo'lsa qaytaring.")} />}
         {msg && <div className="mb-3"><Toast kind={msg.kind}>{msg.text}{msg.code === 'no_credits' && <> · <Link className="underline" to="/app/balans">{t("To'ldirish")}</Link></>}</Toast></div>}
         {!loading && m.clips?.length > 0 && (
           <ClipPicker clips={m.clips} cost={m.cost}
@@ -145,7 +147,7 @@ export default function Montage() {
             {showLook && (
               <div id="look-panel">
               {(
-                <CaptionPicker value={m.caption} defaultOn={m.styleSlug !== 'dars'}
+                <CaptionPicker value={m.caption} defaultOn={!['dars', 'vlog'].includes(m.styleSlug)}
                   sample={forScript((draft ?? m.transcript ?? []).find((s) => !s.cut)?.text ?? '', m.script ?? 'latin') || undefined}
                   onChange={(caption) => {
                     qc.setQueryData(qk.montage(id), { ...m, caption })
@@ -163,6 +165,7 @@ export default function Montage() {
         )}
         <TranscriptEditor
           loading={loading}
+          loadingText={m.type === 'blog' ? 'Lavhalar tayyorlanmoqda…' : undefined}
           stickyFooter
           segments={draft ?? m.transcript ?? []}
           cost={m.cost}

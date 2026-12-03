@@ -298,3 +298,32 @@ test('reference reel: its caption look is read and applied, the user can still c
   const two = await c.post('/montages', { styleId: 'sof', parts: [{ role: 'ref', mime: 'video/mp4', size: 10 }] })
   assert.equal(two.status, 400) // a reference alone is not a montage
 })
+
+test('vlog: several clips -> short shots under music, no speech needed, 1080x1920', { timeout: 240_000 }, async () => {
+  const { vlogSegments } = await import('../src/jobs/handlers.js')
+  const segs = vlogSegments([8000, 2000, 6000], 3000)
+  assert.deepEqual(segs.filter((x) => !x.cut).map((x) => [x.text, x.start_ms, x.end_ms]), [['1-lavha', 400, 3400], ['2-lavha', 8200, 10000], ['3-lavha', 10400, 13400]])
+  const dir = mkdtempSync(path.join(tmpdir(), 'mt-vlog-'))
+  const clips = [0, 1, 2].map((i) => { const f = path.join(dir, `c${i}.mp4`)
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=size=${i === 1 ? '1280x720' : '720x1280'}:rate=30`, '-f', 'lavfi', '-i', 'anoisesrc=amplitude=0.05',
+      '-t', String(4 + i * 2), '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-shortest', f]); return readFileSync(f) })
+  const c = await login(9301); await buy(c)
+  const m = await c.post('/montages', { styleId: 'vlog', parts: clips.map((b, i) => ({ mime: 'video/mp4', size: b.length, name: `lavha${i}.mp4` })) })
+  assert.equal(m.status, 201, JSON.stringify(m.body))
+  for (const [i, b] of clips.entries()) await fetch(m.body.uploads[i].url, { method: 'PUT', body: b })
+  await c.post(`/montages/${m.body.id}/uploaded`)
+  await transcribeJob({ montageId: m.body.id })
+  const m1 = (await c.get(`/montages/${m.body.id}`)).body
+  assert.equal(m1.status, 'awaiting_approval')
+  assert.deepEqual(m1.transcript.filter((x) => !x.cut).map((x) => x.text), ['1-lavha', '2-lavha', '3-lavha'])
+  assert.equal(m1.caption.on, false); assert.equal(m1.music, 'quvnoq')
+  assert.equal((await c.post(`/montages/${m.body.id}/approve`)).body.status, 'queued')
+  await renderJob({ montageId: m.body.id })
+  const row = (await pool.query('select output_key, status from montages where id=$1', [m.body.id])).rows[0]
+  assert.equal(row.status, 'done')
+  const out = await probe(storage.file(row.output_key))
+  assert.equal(out.width, 1080); assert.equal(out.height, 1920); assert.ok(out.hasAudio)
+  assert.ok(out.durationMs > 7000 && out.durationMs < 10500, `three ~3 s shots, got ${out.durationMs}`)
+  // too many files for a normal reel
+  assert.equal((await c.post('/montages', { styleId: 'sof', parts: [1, 2, 3, 4].map(() => ({ mime: 'video/mp4', size: 10 })) })).body.error, 'too_many_parts')
+})

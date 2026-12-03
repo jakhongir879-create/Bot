@@ -11,7 +11,7 @@ import { segment } from '../stt/segment.js'
 import { suggestClips, clipSegments } from '../services/clips.js'
 import { followSpeaker } from '../render/reframe.js'
 import { analyseReference, settingsFrom } from '../render/reference.js'
-import { normalize, extractAudio, renderStyle, musicPathFor, mapTime } from '../render/ffmpeg.js'
+import { normalize, extractAudio, renderStyle, musicPathFor, mapTime, probe } from '../render/ffmpeg.js'
 import { toSrt } from '../services/srt.js'
 import { failAndRefund } from '../services/montages.js'
 import * as credits from '../services/credits.js'
@@ -19,7 +19,7 @@ import { notifyUser, sendReceipt, sendAdmin } from './notify.js'
 import { alertAdmins } from '../queue.js'
 
 const MAX_ATTEMPTS = 2
-const MAX_SOURCE_MS = { reels: 3 * 60_000, youtube: 30 * 60_000, subtitle: 30 * 60_000, podcast: 90 * 60_000 }
+const MAX_SOURCE_MS = { reels: 3 * 60_000, youtube: 30 * 60_000, subtitle: 30 * 60_000, podcast: 90 * 60_000, blog: 10 * 60_000 }
 const withDir = async (fn) => {
   const dir = await mkdtemp(path.join(tmpdir(), 'montaj-'))
   try { return await fn(dir) } finally { await rm(dir, { recursive: true, force: true }) }
@@ -33,6 +33,20 @@ const retime = (segs, ranges) => segs.filter((x) => !x.cut).flatMap((x) => {
   const b = mapTime(ranges, x.end_ms) ?? a + (x.end_ms - x.start_ms)
   return [{ ...x, start_ms: Math.round(a), end_ms: Math.round(b) }]
 })
+const mmss = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
+/** Vlog: clip i (in upload order) -> a kept shot of up to shotMs after a short lead-in, the rest a restorable cut. */
+export function vlogSegments(durations, shotMs = 3000) {
+  const out = []
+  let at = 0
+  durations.forEach((d, i) => {
+    const lead = Math.min(400, Math.floor(d / 10)), end = Math.min(at + d, at + lead + shotMs)
+    if (lead > 0) out.push({ time: mmss(at), start_ms: at, end_ms: at + lead, text: '…', cut: 'boshi' })
+    out.push({ time: mmss(at + lead), start_ms: at + lead, end_ms: end, text: `${i + 1}-lavha` })
+    if (at + d - end > 300) out.push({ time: mmss(end), start_ms: end, end_ms: at + d, text: `${i + 1}-lavha davomi`, cut: 'uzun lavha' })
+    at += d
+  })
+  return out
+}
 const setPlan = (id, patch) => q(`update montages set edit_plan = coalesce(edit_plan,'{}'::jsonb) || $2 where id=$1 and status='rendering'`, [id, patch])
 
 /** Retries once, then gives up: transcribe failures cost nothing; render failures are refunded. */
@@ -73,6 +87,14 @@ export async function transcribeJob({ montageId }) {
     }
     const sourceKey = `u/${m.user_id}/m/${montageId}/source.mp4`
     await storage.upload(sourceKey, src, 'video/mp4')
+    if (m.type_code === 'blog') { // vlog: no speech to transcribe; each clip becomes a short shot the user can keep or cut
+      const segments = vlogSegments(await Promise.all(local.map(async (f) => (await probe(f)).durationMs)), m.style_config?.shot_ms ?? 3000)
+      const r = await one(`update montages set status='awaiting_approval', transcript=$2, duration_ms=$3,
+                             edit_plan = coalesce(edit_plan,'{}'::jsonb) || $4 where id=$1 and status='transcribing' returning id`,
+        [montageId, JSON.stringify(segments), info.durationMs, { source_key: sourceKey }])
+      if (r) await enqueue('notify', { montageId, kind: 'awaiting_approval' })
+      return
+    }
     const audio = path.join(dir, 'audio.mp3')
     await extractAudio(src, audio)
     const words = await stt(audio, info.durationMs)

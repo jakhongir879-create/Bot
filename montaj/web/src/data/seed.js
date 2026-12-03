@@ -4,10 +4,12 @@ export const TYPES = [
   { id: 'youtube', icon: 'MonitorPlay', title: 'YouTube dars', hint: 'Gorizontal 16:9 dars va qo\'llanma', from: 15 },
   { id: 'podcast', icon: 'Mic', title: 'Podkastdan kliplar', hint: 'Uzun suhbatdan qisqa lavhalar', from: 30 },
   { id: 'subtitle', icon: 'Captions', title: 'Faqat subtitr', hint: 'Video kesilmaydi, ustiga matn tushadi', from: 3 },
-  { id: 'blog', icon: 'Clapperboard', title: 'Vlog', hint: 'Sayohat va kundalik videolar', disabled: true },
+  { id: 'blog', icon: 'Clapperboard', title: 'Vlog', hint: 'Sayohat va kundalik videolar', from: 35 },
 ]
 
 export const STYLES = [
+  { id: 'vlog', type: 'blog', name: 'Vlog', cost: 35, preview: 'lavhalar + musiqa', voice: false, aspect: '9:16',
+    about: "Bir nechta qisqa videodan musiqa ostida tik reels: har bir lavhadan eng yaxshi bir necha soniya." },
   { id: 'klip', type: 'podcast', name: 'Klip', cost: 30, cost_unit: 'clip', preview: 'eng yaxshi lavha', voice: false, aspect: '9:16',
     about: "Uzun suhbatdan eng yaxshi 20–60 soniyalik lavhalar: har biri alohida vertikal reels, subtitr va musiqa bilan." },
   { id: 'sof', type: 'reels', name: 'Sof', cost: 35, preview: 'har bir so\'z', voice: false, aspect: '9:16',

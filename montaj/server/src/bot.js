@@ -56,7 +56,7 @@ export function createBot() {
       return ctx.reply(t("🎯 Namuna saqlandi: subtitr joyi, rangi va montaj tempini shundan olaman. Endi o'z videongizni yuboring.") + '\n' + t('Bekor qilish: /namuna_yoq'))
     }
     pending.set(ctx.from.id, { fileId: v.file_id, mime, size: v.file_size ?? 1, name: v.file_name ?? (voice ? 'ovozli xabar' : 'video'), voice })
-    const styles = (await q(`select slug, name, credit_cost, cost_unit from styles where is_active ${voice ? 'and supports_voice' : ''} order by sort`)).rows
+    const styles = (await q(`select slug, name, credit_cost, cost_unit from styles where is_active and type_code <> 'blog' ${voice ? 'and supports_voice' : ''} order by sort`)).rows
     const kb = new InlineKeyboard()
     styles.forEach((s, i) => { if (i) kb.row(); kb.text(`${t(s.name)} · ${s.credit_cost} ⚡${s.cost_unit === 'minute' ? t('/daq') : ''}`, `st:${s.slug}`) })
     await ctx.reply(t('Qaysi uslubda montaj qilay?') + (refs.has(ctx.from.id) && !voice ? `\n${t('🎯 Namuna hisobga olinadi.')}` : ''), { reply_markup: kb })

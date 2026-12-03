@@ -39,7 +39,7 @@ export const CAPTION_NAMES = {
 }
 export const MUSIC_NAMES = { sokin: 'Sokin', quvnoq: 'Quvnoq', ilhom: 'Ilhom', yoq: "Yo'q" }
 export const musicOf = (m) => m.edit_plan?.music ?? m.style_config?.music ?? 'yoq'
-export const captionOf = (m) => ({ look: 'klassik', pos: 'past', size: 'm', on: m.style_slug !== 'dars', ...(m.edit_plan?.caption ?? {}) })
+export const captionOf = (m) => ({ look: 'klassik', pos: 'past', size: 'm', on: !['dars', 'vlog'].includes(m.style_slug), ...(m.edit_plan?.caption ?? {}) })
 const costOf = (m) => m.credit_cost ?? priceOf(m.style_cost, m.cost_unit, m.duration_ms, selectedClips(m).length)
 const mmss = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 /** "1) 0:42–1:20 · Nega ko'pchilik…" per suggested clip. */

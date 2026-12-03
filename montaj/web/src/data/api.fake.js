@@ -70,7 +70,7 @@ export async function createMontage({ styleId, file, files }) {
     throw new ApiError('limit', `Bir vaqtda ${LIMIT_ACTIVE} tagacha montaj. Birortasi tugashini kuting.`)
   }
   const m = {
-    id: uid(), hasRef: !!files?.some((x) => x.role === 'ref'), styleId, styleSlug: style.id, styleName: style.name, music: { sof: 'sokin', sarlavha: 'quvnoq' }[style.id] ?? 'yoq', type: style.type, cost: style.cost,
+    id: uid(), hasRef: !!files?.some((x) => x.role === 'ref'), styleId, styleSlug: style.id, styleName: style.name, music: { sof: 'sokin', sarlavha: 'quvnoq', klip: 'sokin', vlog: 'quvnoq' }[style.id] ?? 'yoq', type: style.type, cost: style.cost,
     title: (file?.name ?? 'video').replace(/\.[^.]+$/, '').slice(0, 80),
     status: 'uploading', progress: 0, createdAt: Date.now(), transcript: null,
   }
@@ -94,6 +94,7 @@ export async function uploadMontageFile(id, file, onProgress, signal) {
         x.reference = { captions: { on: true, pos: 'past', look: 'sariq' }, cutsPerMin: 14 }
         x.caption = { look: 'sariq', pos: 'past', size: 'm', on: true }
       }
+      if (x.styleSlug === 'vlog') x.transcript = [1, 2, 3].flatMap((n) => [{ time: `0:0${n * 3}`, text: `${n}-lavha` }, { time: `0:0${n * 3 + 2}`, text: `${n}-lavha davomi`, cut: 'uzun lavha' }])
       if (x.styleSlug === 'klip') { x.clips = DEMO_CLIPS.map((c, i) => ({ ...c, i, ready: false })); x.cost = 30 * x.clips.filter((c) => c.selected).length }
       save()
     }

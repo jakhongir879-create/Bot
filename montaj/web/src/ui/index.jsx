@@ -122,7 +122,7 @@ export function StyleCardGroup({ items, value, onChange, label }) {
 }
 
 /* Dropzone ---------------------------------------------------------------- */
-export function Dropzone({ state = 'empty', progress = 0, fileName, error, onFiles, onCancel, hint = 'MP4 yoki MOV · 3 daqiqagacha', accept = 'video/mp4,video/quicktime' }) {
+export function Dropzone({ state = 'empty', progress = 0, fileName, error, onFiles, onCancel, hint = 'MP4 yoki MOV · 3 daqiqagacha', accept = 'video/mp4,video/quicktime', multiple = false }) {
   const t = useT()
   const id = useId()
   const [over, setOver] = useState(false)
@@ -162,7 +162,7 @@ export function Dropzone({ state = 'empty', progress = 0, fileName, error, onFil
         <Upload className="size-7 text-accent" aria-hidden />
         <span className="font-semibold">{t('Videoni shu yerga tashlang yoki tanlang')}</span>
         <span className="text-sm text-text-muted">{t(hint)}</span>
-        <input ref={input} id={id} type="file" accept={accept} className="sr-only" onChange={(e) => onFiles?.(e.target.files)} aria-describedby={error ? `${id}-err` : undefined} />
+        <input ref={input} id={id} type="file" accept={accept} multiple={multiple} className="sr-only" onChange={(e) => onFiles?.(e.target.files)} aria-describedby={error ? `${id}-err` : undefined} />
       </label>
       {error && <p id={`${id}-err`} className="mt-2 flex items-center gap-1.5 text-sm text-danger"><AlertCircle className="size-4" aria-hidden />{error}</p>}
     </div>
@@ -170,12 +170,12 @@ export function Dropzone({ state = 'empty', progress = 0, fileName, error, onFil
 }
 
 /* TranscriptEditor --------------------------------------------------------- */
-export function TranscriptEditor({ segments, onChange, cost, balance, onApprove, loading, stickyFooter = false }) {
+export function TranscriptEditor({ segments, onChange, cost, balance, onApprove, loading, stickyFooter = false, loadingText = 'Nutq matnga aylantirilmoqda…' }) {
   const t = useT()
   if (loading) {
     return (
       <div className="space-y-3" aria-busy="true">
-        <p className="text-sm text-text-muted">{t('Nutq matnga aylantirilmoqda…')}</p>
+        <p className="text-sm text-text-muted">{t(loadingText)}</p>
         {[0, 1, 2].map((i) => <div key={i} className="h-16 animate-pulse rounded-md bg-surface-2" />)}
       </div>
     )

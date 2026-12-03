@@ -205,9 +205,14 @@ export async function renderStyle({ src, segments, style, aspect, out, workdir, 
   f.push(`${ranges.map((_, i) => `[v${i}][a${i}]`).join('')}concat=n=${ranges.length}:v=1:a=1[vc][ac]`)
   f.push(`[vc]ass=${assPath.replace(/:/g, '\\:')}[v]`)
   // input seek (fast, keyframe-accurate then decoded to exact time): trims are relative to the seek point
-  const args = ['-y', '-v', 'error', ...(seek ? ['-ss', String(seek / 1000)] : []), '-i', src]
-  if (musicPath) {
-    args.push('-stream_loop', '-1', '-i', musicPath)
+  const args = ['-y', '-v', 'error', ...(seek ? ['-ss', String(seek / 1000)] : []), '-i', src, ...(musicPath ? ['-stream_loop', '-1', '-i', musicPath] : [])]
+  const ambient = style.config?.ambient_db // vlog: the clips' own sound stays quietly under the music
+  if (musicPath && ambient != null) {
+    const end = total / 1000
+    f.push(`[ac]volume=${ambient}dB[amb]`,
+      `[1:a]aformat=sample_rates=48000:channel_layouts=stereo,loudnorm=I=-16:TP=-1.5:LRA=11,atrim=0:${end},afade=t=out:st=${Math.max(0, end - 1.5)}:d=1.5[mus]`,
+      `[amb][mus]amix=inputs=2:duration=first:normalize=0[a]`)
+  } else if (musicPath) {
     // the music ducks under the voice (sidechain) and fades out at the end
     const end = total / 1000
     f.push(`[ac]${clean}loudnorm=I=-14:TP=-1.5:LRA=11,asplit=2[voice][key]`,

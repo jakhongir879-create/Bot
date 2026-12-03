@@ -25,7 +25,7 @@ export function toPublic(m) {
     type: m.type_code, cost: m.credit_cost ?? priceOf(m.style_cost, m.cost_unit, m.duration_ms, selectedClips(m).length), costUnit: m.cost_unit, charged: m.credits_charged, transcript: m.transcript,
     progress: m.progress ?? null, stage: m.stage ?? null, error: m.status === 'failed' ? 'Montaj chiqmadi, kredit qaytarildi' : null,
     fixOf: m.fix_of, createdAt: m.created_at, approvedAt: m.approved_at, durationMs: m.duration_ms, parts: m.parts_count ?? undefined,
-    finishedAt: m.finished_at, expiresAt: m.expires_at, hasOutput: !!m.output_key, hasSrt: !!m.srt_key, script: m.edit_plan?.script ?? 'latin', caption: { look: 'klassik', pos: 'past', size: 'm', on: m.style_slug !== 'dars', ...(m.edit_plan?.caption ?? {}) },
+    finishedAt: m.finished_at, expiresAt: m.expires_at, hasOutput: !!m.output_key, hasSrt: !!m.srt_key, script: m.edit_plan?.script ?? 'latin', caption: { look: 'klassik', pos: 'past', size: 'm', on: !['dars', 'vlog'].includes(m.style_slug), ...(m.edit_plan?.caption ?? {}) },
     music: m.edit_plan?.music ?? m.style_config?.music ?? 'yoq',
     reference: m.edit_plan?.reference ? { captions: m.edit_plan.reference.captions, cutsPerMin: m.edit_plan.reference.cutsPerMin } : null,
     clips: m.edit_plan?.clips?.map(({ start_ms, end_ms, title, text, selected }, i) => ({ i, start_ms, end_ms, title, text, selected: !!selected,
@@ -51,6 +51,8 @@ export async function list(userId) {
 export async function create(userId, { styleSlug, parts, channel = 'web', title }) {
   const style = await one(`select s.* from styles s join montage_types t on t.code=s.type_code where s.slug=$1 and s.is_active and t.is_active`, [styleSlug])
   if (!style) throw bad('bad_style', 'Bu uslub mavjud emas')
+  // several clips only for a vlog (up to 10); otherwise hook + main + CTA at most, plus one reference
+  if (parts.filter((p) => p.role !== 'ref').length > (style.type_code === 'blog' ? 10 : 3)) throw bad('too_many_parts', 'Juda ko\'p fayl')
   for (const p of parts) {
     if (!EXT[p.mime]) throw bad('bad_type', 'Faqat MP4/MOV video yoki ovozli xabar')
     if (p.media === 'voice' && !style.supports_voice) throw bad('no_voice', 'Bu uslub ovozli xabar bilan ishlamaydi')
