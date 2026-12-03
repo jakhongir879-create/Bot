@@ -165,3 +165,23 @@ test('podcast approval: numbered clip toggles change the price; none selected ca
   await bot.handleUpdate(cb(`ap:${m.id}`))
   assert.match(last('answerCallbackQuery').text, /Kamida bitta klip/)
 })
+
+test('reference in the bot: a video captioned "namuna" is kept and attached to the next montage once', async () => {
+  // earlier tests left drafts awaiting approval: clear them so the 3-active limit does not refuse this one
+  await pool.query(`update montages set status='cancelled' from users u where u.id=montages.user_id and u.telegram_id=777 and montages.status not in ('done','failed','cancelled','expired')`)
+  const vid = (id, caption) => msg({ video: { file_id: id, file_unique_id: id, width: 1, height: 1, duration: 5, mime_type: 'video/mp4', file_size: 800 }, ...(caption ? { caption } : {}) })
+  await bot.handleUpdate(vid('ref1', 'Namuna'))
+  assert.match(last('sendMessage').text, /Namuna saqlandi/)
+  await bot.handleUpdate(vid('main1'))
+  assert.match(last('sendMessage').text, /Namuna hisobga olinadi/)
+  await bot.handleUpdate(cb('st:sof')) // the mocked getFile fails: the draft is cancelled, but its parts show what was attached
+  const parts = (await pool.query(`select p.role from montage_parts p join montages m on m.id=p.montage_id join users u on u.id=m.user_id
+    where u.telegram_id=777 order by m.created_at desc, p.ord limit 2`)).rows.map((r) => r.role)
+  assert.deepEqual(parts, ['main', 'ref'])
+  await bot.handleUpdate(msg({ text: '/namuna_yoq', entities: [{ type: 'bot_command', offset: 0, length: 11 }] }))
+  assert.match(last('sendMessage').text, /olib tashlandi/)
+  await bot.handleUpdate(vid('main2'))
+  assert.doesNotMatch(last('sendMessage').text, /Namuna/)
+  await bot.handleUpdate(vid('x', 'namunali video emas'))
+  assert.match(last('sendMessage').text, /Qaysi uslubda/) // "namunali" is not the keyword
+})

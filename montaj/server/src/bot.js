@@ -17,6 +17,8 @@ import { approvalKeyboard, captionKeyboard, captionOf, CAPTION_NAMES, MUSIC_NAME
 const BOT_DOWNLOAD_MAX = 20 * 1024 * 1024 // Bot API getFile limit
 const appUrl = (p = '/app') => `${config.WEB_ORIGIN}${p}`
 const pending = new Map() // telegram user id -> {fileId, mime, size, name} (single instance; fine for the MVP)
+const refs = new Map()    // telegram user id -> reference reel {fileId, mime, size}, used by the next montage
+const REF_CAPTION = /^\s*#?(namuna|намуна|образец|reference)(?![\p{L}])/iu
 
 export function createBot() {
   const bot = new Bot(config.TELEGRAM_BOT_TOKEN, { client: telegramClientOptions })
@@ -27,7 +29,8 @@ export function createBot() {
     const t = (k, v) => tr(u.language, k, v)
     await ctx.reply(
       t("Salom! Men videongizni montaj qilib beraman: pauza va «ee»larni kesaman, o'zbekcha subtitr va musiqa qo'yaman.") + '\n\n' +
-      t("1) Videoni shu yerga yuboring (20 MB gacha) yoki ilovani oching.\n2) Matnni tekshirib tasdiqlang.\n3) Tayyor videoni oling."),
+      t("1) Videoni shu yerga yuboring (20 MB gacha) yoki ilovani oching.\n2) Matnni tekshirib tasdiqlang.\n3) Tayyor videoni oling.") + '\n\n' +
+      t("🎯 Biror reelsdek bo'lsin desangiz, o'shani «namuna» izohi bilan oldin yuboring."),
       { reply_markup: new InlineKeyboard().webApp(t('📱 Ilovani ochish'), appUrl()) })
   })
   bot.command('balans', async (ctx) => {
@@ -47,11 +50,23 @@ export function createBot() {
         { reply_markup: new InlineKeyboard().webApp(t('📤 Ilovada yuklash'), appUrl()) })
     }
     const voice = !!ctx.message.voice
+    // a video sent with the caption "namuna": the look to copy, not a video to edit
+    if (!voice && REF_CAPTION.test(ctx.message.caption ?? '')) {
+      refs.set(ctx.from.id, { fileId: v.file_id, mime, size: v.file_size ?? 1 })
+      return ctx.reply(t("🎯 Namuna saqlandi: subtitr joyi, rangi va montaj tempini shundan olaman. Endi o'z videongizni yuboring.") + '\n' + t('Bekor qilish: /namuna_yoq'))
+    }
     pending.set(ctx.from.id, { fileId: v.file_id, mime, size: v.file_size ?? 1, name: v.file_name ?? (voice ? 'ovozli xabar' : 'video'), voice })
     const styles = (await q(`select slug, name, credit_cost, cost_unit from styles where is_active ${voice ? 'and supports_voice' : ''} order by sort`)).rows
     const kb = new InlineKeyboard()
     styles.forEach((s, i) => { if (i) kb.row(); kb.text(`${t(s.name)} · ${s.credit_cost} ⚡${s.cost_unit === 'minute' ? t('/daq') : ''}`, `st:${s.slug}`) })
-    await ctx.reply(t('Qaysi uslubda montaj qilay?'), { reply_markup: kb })
+    await ctx.reply(t('Qaysi uslubda montaj qilay?') + (refs.has(ctx.from.id) && !voice ? `\n${t('🎯 Namuna hisobga olinadi.')}` : ''), { reply_markup: kb })
+  })
+
+  bot.command(['namuna', 'namuna_yoq'], async (ctx) => {
+    const u = await me(ctx)
+    const t = (k) => tr(u.language, k)
+    if (ctx.message.text.startsWith('/namuna_yoq')) { refs.delete(ctx.from.id); return ctx.reply(t("Namuna olib tashlandi.")) }
+    await ctx.reply(t("Yoqqan reelsingizni «namuna» izohi bilan yuboring: subtitr joyi, rangi va montaj tempini shundan olaman. Keyin o'z videongizni yuboring."))
   })
 
   bot.callbackQuery(/^st:([a-z0-9-]+)$/, async (ctx) => {
@@ -62,19 +77,23 @@ export function createBot() {
     pending.delete(ctx.from.id)
     await ctx.answerCallbackQuery()
     let id
+    const ref = !p.voice ? refs.get(ctx.from.id) : null
     try {
       ;({ id } = await montages.create(u.id, { styleSlug: ctx.match[1], channel: 'telegram', title: p.name,
-        parts: [{ mime: p.mime, size: p.size, media: p.voice ? 'voice' : 'video' }] }))
-      const file = await ctx.api.getFile(p.fileId)
-      const r = await fetch(`https://api.telegram.org/file/bot${config.TELEGRAM_BOT_TOKEN}/${file.file_path}`)
-      if (!r.ok) throw new Error(`telegram file ${r.status}`)
+        parts: [{ mime: p.mime, size: p.size, media: p.voice ? 'voice' : 'video' }, ...(ref ? [{ role: 'ref', mime: ref.mime, size: ref.size }] : [])] }))
       const dir = await mkdtemp(path.join(tmpdir(), 'tgin-'))
       try {
-        const f = path.join(dir, 'in')
-        await writeFile(f, Buffer.from(await r.arrayBuffer()))
-        const part = await one('select file_key from montage_parts where montage_id=$1 and ord=0', [id])
-        await storage.upload(part.file_key, f, p.mime)
+        for (const [ord, src] of [[0, p], ...(ref ? [[1, ref]] : [])]) {
+          const file = await ctx.api.getFile(src.fileId)
+          const r = await fetch(`https://api.telegram.org/file/bot${config.TELEGRAM_BOT_TOKEN}/${file.file_path}`)
+          if (!r.ok) throw new Error(`telegram file ${r.status}`)
+          const f = path.join(dir, `in-${ord}`)
+          await writeFile(f, Buffer.from(await r.arrayBuffer()))
+          const part = await one('select file_key from montage_parts where montage_id=$1 and ord=$2', [id, ord])
+          await storage.upload(part.file_key, f, src.mime)
+        }
       } finally { await rm(dir, { recursive: true, force: true }) }
+      if (ref) refs.delete(ctx.from.id) // one reference, one montage
       await montages.markUploaded(u.id, id)
       await ctx.editMessageText(t('⏳ Qabul qildim. Nutqni matnga aylantiryapman, bir-ikki daqiqa…'))
     } catch (e) {
@@ -194,8 +213,8 @@ export function createBot() {
 export async function startBot() {
   if (config.BOT_MODE === 'off') return {}
   const bot = createBot()
-  await bot.api.setMyCommands([{ command: 'start', description: 'Boshlash' }, { command: 'balans', description: 'Balans' }])
-  await bot.api.setMyCommands([{ command: 'start', description: tr('ru', 'Boshlash') }, { command: 'balans', description: tr('ru', 'Balans') }], { language_code: 'ru' })
+  await bot.api.setMyCommands([{ command: 'start', description: 'Boshlash' }, { command: 'balans', description: 'Balans' }, { command: 'namuna', description: 'Namuna (yoqqan reels)' }])
+  await bot.api.setMyCommands([{ command: 'start', description: tr('ru', 'Boshlash') }, { command: 'balans', description: tr('ru', 'Balans') }, { command: 'namuna', description: tr('ru', 'Namuna (yoqqan reels)') }], { language_code: 'ru' })
   if (config.BOT_MODE === 'webhook') {
     await bot.api.setWebhook(`${config.API_PUBLIC_URL}/webhooks/telegram`, { secret_token: config.TELEGRAM_WEBHOOK_SECRET, drop_pending_updates: false })
     return { bot, telegramWebhook: webhookCallback(bot, 'express') }
