@@ -9,8 +9,8 @@ import { TranscriptEditor, ProgressCard, Button, EmptyState, Toast } from '../..
 import { PageHeader } from '../../layout/PageHeader.jsx'
 import * as RadioGroup from '@radix-ui/react-radio-group'
 import { forScript } from '../../lib/translit.js'
-import { CaptionPicker } from './CaptionPicker.jsx'
-import { MusicPicker } from './MusicPicker.jsx'
+import { CaptionPicker, LOOKS } from './CaptionPicker.jsx'
+import { MusicPicker, TRACKS } from './MusicPicker.jsx'
 import { ClipPicker, ClipResults } from './Clips.jsx'
 import { useT, errText, rich } from '../../i18n/index.jsx'
 
@@ -45,6 +45,7 @@ export default function Montage() {
   // and approval waits for it, so the server never charges or renders an older choice
   const optSave = useRef(Promise.resolve())
   const optFailed = useRef(null)
+  const [showLook, setShowLook] = useState(false) // captions and music: a one-line summary, opened on demand
   const saveOption = (patch, apply) => {
     optSave.current = optSave.current.then(() => api.setMontageOptions(id, patch))
       .then((r) => { optFailed.current = null; if (r && apply) qc.setQueryData(qk.montage(id), r) },
@@ -86,6 +87,10 @@ export default function Montage() {
   }
 
   // S06 -----------------------------------------------------------------
+  const cap = { look: 'klassik', pos: 'past', on: m.styleSlug !== 'dars', ...m.caption }
+  const lookSummary = cap.on
+    ? `${t(LOOKS.find((l) => l.id === cap.look)?.name ?? 'Klassik')}, ${t({ tepa: 'tepada', orta: "o'rtada", past: 'pastda' }[cap.pos] ?? 'pastda')}`
+    : t("yo'q")
   if (m.status === 'uploading' || m.status === 'transcribing' || m.status === 'awaiting_approval') {
     const loading = m.status !== 'awaiting_approval'
     return (
@@ -127,19 +132,33 @@ export default function Montage() {
                   : t("Namunada subtitr topilmadi, shuning uchun subtitr o'chirildi. Pastda yoqsangiz bo'ladi.")}</span>
               </p>
             )}
-            {(
-              <CaptionPicker value={m.caption} defaultOn={m.styleSlug !== 'dars'}
-                sample={forScript((draft ?? m.transcript ?? []).find((s) => !s.cut)?.text ?? '', m.script ?? 'latin') || undefined}
-                onChange={(caption) => {
-                  qc.setQueryData(qk.montage(id), { ...m, caption })
-                  saveOption({ caption })
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+              <p className="min-w-0 text-sm">
+                <span className="font-semibold">{t('Subtitr')}:</span> {lookSummary}
+                <span className="text-text-muted"> · </span>
+                <span className="font-semibold">{t('Musiqa')}:</span> {t(TRACKS.find(([v]) => v === (m.music ?? 'yoq'))?.[1] ?? "Yo'q")}
+              </p>
+              <Button size="sm" variant="secondary" aria-expanded={showLook} aria-controls="look-panel" onClick={() => setShowLook((v) => !v)}>
+                {t(showLook ? 'Yopish' : "O'zgartirish")}
+              </Button>
+            </div>
+            {showLook && (
+              <div id="look-panel">
+              {(
+                <CaptionPicker value={m.caption} defaultOn={m.styleSlug !== 'dars'}
+                  sample={forScript((draft ?? m.transcript ?? []).find((s) => !s.cut)?.text ?? '', m.script ?? 'latin') || undefined}
+                  onChange={(caption) => {
+                    qc.setQueryData(qk.montage(id), { ...m, caption })
+                    saveOption({ caption })
+                  }} />
+              )}
+              <MusicPicker value={m.music}
+                onChange={(music) => {
+                  qc.setQueryData(qk.montage(id), { ...m, music })
+                  saveOption({ music })
                 }} />
+              </div>
             )}
-            <MusicPicker value={m.music}
-              onChange={(music) => {
-                qc.setQueryData(qk.montage(id), { ...m, music })
-                saveOption({ music })
-              }} />
           </fieldset>
         )}
         <TranscriptEditor
