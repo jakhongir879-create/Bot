@@ -1,0 +1,50 @@
+import { q, one, tx } from '../db.js'
+import { bad, notFound } from '../errors.js'
+import { config } from '../config.js'
+import * as credits from '../services/credits.js'
+
+export async function listPackages() {
+  return (await q(`select slug, name, kind, credits, price_tiyin, valid_days, queue_priority, free_fixes from packages where is_active order by sort`)).rows
+}
+
+export async function createPayment(userId, { packageSlug, provider }) {
+  const pkg = await one(`select * from packages where slug=$1 and is_active`, [packageSlug])
+  if (!pkg) throw bad('bad_package', 'Paket topilmadi')
+  const p = await one(`insert into payments (user_id, package_id, provider, amount_tiyin) values ($1,$2,$3,$4) returning *`,
+    [userId, pkg.id, provider, pkg.price_tiyin])
+  return { payment: p, payUrl: payUrl(p) }
+}
+
+function payUrl(p) {
+  if (p.provider === 'payme' && config.PAYME_MERCHANT_ID) {
+    const params = Buffer.from(`m=${config.PAYME_MERCHANT_ID};ac.payment_id=${p.id};a=${p.amount_tiyin};c=${config.WEB_ORIGIN}/app/balans?paid=${p.id}`).toString('base64')
+    return `https://${config.PAYMENT_TEST_MODE ? 'checkout.test.paycom.uz' : 'checkout.paycom.uz'}/${params}`
+  }
+  if (p.provider === 'click' && config.CLICK_SERVICE_ID) {
+    const u = new URL('https://my.click.uz/services/pay')
+    u.search = new URLSearchParams({ service_id: config.CLICK_SERVICE_ID, merchant_id: config.CLICK_MERCHANT_ID, amount: String(p.amount_tiyin / 100),
+      transaction_param: p.id, return_url: `${config.WEB_ORIGIN}/app/balans?paid=${p.id}` }).toString()
+    return u.toString()
+  }
+  return null // provider not configured: only the test-complete route works (non-production)
+}
+
+/** Marks a payment paid and grants its lot. Safe to call many times. Returns true the first time. */
+export async function markPaid(c, paymentId, { providerTxnId, raw } = {}) {
+  const p = (await c.query(`select p.*, k.credits, k.kind, k.valid_days, k.queue_priority from payments p join packages k on k.id=p.package_id
+                            where p.id=$1 for update of p`, [paymentId])).rows[0]
+  if (!p) throw notFound('To\'lov topilmadi')
+  if (p.status === 'paid') return false
+  await c.query(`update payments set status='paid', paid_at=now(), provider_txn_id=coalesce($2, provider_txn_id), raw = raw || $3 where id=$1`,
+    [paymentId, providerTxnId ?? null, raw ?? {}])
+  await credits.grant(c, { userId: p.user_id, kind: p.kind, source: 'purchase', paymentId, amount: p.credits,
+    validDays: p.valid_days, priority: p.queue_priority, note: `package ${p.package_id}` })
+  return true
+}
+
+export async function listForUser(userId) {
+  return (await q(`select p.id, k.slug as package_slug, k.name as package_name, p.provider, p.amount_tiyin, p.status, p.created_at, p.paid_at
+                   from payments p join packages k on k.id=p.package_id where p.user_id=$1 order by p.created_at desc limit 50`, [userId])).rows
+}
+
+export const testComplete = (paymentId) => tx((c) => markPaid(c, paymentId, { raw: { test: true } }))
