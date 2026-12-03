@@ -217,9 +217,9 @@ test('click: bad sign, wrong amount, prepare + complete twice grants once', asyn
 
 test('podcast: suggested clips, pay per selected clip, each clip rendered as its own 9:16 video', { timeout: 240_000 }, async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'mt-pod-'))
-  const long = path.join(dir, 'podcast.mp4') // 100 s, landscape, like a studio recording
+  const long = path.join(dir, 'podcast.mp4') // 150 s, landscape, like a studio recording
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=15', '-f', 'lavfi', '-i', 'sine=frequency=220',
-    '-t', '100', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-shortest', long])
+    '-t', '150', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-shortest', long])
   const c = await login(9101); await buy(c)
   const bytes = readFileSync(long)
   const m = await c.post('/montages', { styleId: 'klip', parts: [{ mime: 'video/mp4', size: bytes.length, name: 'podkast.mp4' }] })
@@ -229,7 +229,7 @@ test('podcast: suggested clips, pay per selected clip, each clip rendered as its
   await transcribeJob({ montageId: id })
   const m1 = (await c.get(`/montages/${id}`)).body
   assert.equal(m1.status, 'awaiting_approval')
-  assert.ok(m1.clips.length >= 2, `clips suggested: ${m1.clips.length}`)
+  assert.ok(m1.clips.length >= 3, `clips suggested: ${m1.clips.length}`)
   for (const x of m1.clips) assert.ok(x.end_ms - x.start_ms >= 20_000 && x.end_ms - x.start_ms <= 60_000)
   assert.equal(m1.cost, 30 * m1.clips.filter((x) => x.selected).length)
   // choose exactly two clips
@@ -257,8 +257,21 @@ test('podcast: suggested clips, pay per selected clip, each clip rendered as its
     assert.ok(info.durationMs > 15_000 && info.durationMs <= want + 500, `clip ${i}: ${info.durationMs} ms of ${want}`)
     const srt = await (await fetch((await c.get(`/montages/${id}/srt?clip=${i}`)).body.url)).text()
     assert.match(srt, /^1\n00:00:0/) // starts at the beginning of the clip
+    // every subtitle ends within the clip video (cuts included), not on the longer source timeline
+    const ends = [...srt.matchAll(/--> (\d+):(\d+):(\d+),(\d+)/g)].map((x) => ((+x[1] * 60 + +x[2]) * 60 + +x[3]) * 1000 + +x[4])
+    assert.ok(Math.max(...ends) <= info.durationMs + 200, `srt ends at ${Math.max(...ends)} ms, video is ${info.durationMs} ms`)
   }
   assert.equal((await c.get(`/montages/${id}/download?clip=2`)).status, 404)
+  // re-edit: priced as a fix, so it may not add clips that were not paid for
+  const fix = (await c.post(`/montages/${id}/fix`, {})).body
+  assert.equal((await c.patch(`/montages/${fix.id}/options`, { clips: [0, 1, 2] })).body.error, 'fix_clips')
+  assert.equal((await c.patch(`/montages/${fix.id}/options`, { clips: [1] })).status, 200)
+  // a selected clip whose speech is all cut cannot be approved
+  const fixRow = (await c.get(`/montages/${fix.id}`)).body
+  const cl = fixRow.clips[1]
+  const cutAll = fixRow.transcript.map((x) => (x.end_ms > cl.start_ms && x.start_ms < cl.end_ms ? { ...x, cut: 'test' } : x))
+  await c.patch(`/montages/${fix.id}/transcript`, { transcript: cutAll })
+  assert.equal((await c.post(`/montages/${fix.id}/approve`)).body.error, 'empty_clip')
 })
 
 test('reference reel: its caption look is read and applied, the user can still change it', { timeout: 240_000 }, async () => {

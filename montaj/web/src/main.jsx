@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { createBrowserRouter, createHashRouter, createMemoryRouter, RouterProvider, Navigate } from 'react-router'
+import { createBrowserRouter, createHashRouter, createMemoryRouter, RouterProvider, Navigate, useParams } from 'react-router'
 import { I18nProvider } from './i18n/index.jsx'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import './styles/app.css'
@@ -36,7 +36,7 @@ const router = makeRouter([
       { path: 'yangi/:type', element: <PickStyle /> },                  // S04
       { path: 'yangi/:type/:style', element: <Upload /> },              // S05
       { path: 'montaj/:id', element: <Montage /> },                     // S06, S07, S08
-      { path: 'studio/:id', element: <ComingSoon title="Studio" text="Tayyor videoda matn, rang va musiqani o'zgartirish." /> }, // S09
+      { path: 'studio/:id', element: <StudioRedirect /> }, // S09: the re-edit flow on S08 covers text, captions and music
       { path: 'subtitr', element: <ComingSoon title="Subtitr muharriri" /> },   // S10
       { path: 'editor', element: <ComingSoon title="Editor" /> },               // S11
       { path: 'podkast', element: <Navigate to="/app/yangi/podcast" replace /> },  // S12: the podcast type
@@ -50,6 +50,11 @@ const router = makeRouter([
   },
   { path: '*', element: <NotFound /> },
 ])
+
+function StudioRedirect() {
+  const { id } = useParams()
+  return <Navigate to={`/app/montaj/${id}`} replace />
+}
 
 const qc = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } })
 

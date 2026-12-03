@@ -110,7 +110,7 @@ test.describe('F02 reels with a package', () => {
     const id = await uploadAndWaitForText(page)
     await page.getByRole('button', { name: 'Tasdiqlash va montaj qilish' }).click()
     await expect(page.getByRole('heading', { name: 'Video tayyor' })).toBeVisible({ timeout: 90_000 })
-    await page.getByRole('button', { name: 'Matnni tahrirlab qayta montaj qilish' }).click()
+    await page.getByRole('button', { name: "O'zgartirib qayta montaj qilish" }).click()
     await expect(page.getByRole('heading', { name: 'Matnni tekshiring' })).toBeVisible()
     expect(page.url()).not.toContain(id)
     await a11y('S06 re-edit')

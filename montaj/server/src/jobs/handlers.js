@@ -11,7 +11,7 @@ import { segment } from '../stt/segment.js'
 import { suggestClips, clipSegments } from '../services/clips.js'
 import { followSpeaker } from '../render/reframe.js'
 import { analyseReference, settingsFrom } from '../render/reference.js'
-import { normalize, extractAudio, renderStyle, musicPathFor } from '../render/ffmpeg.js'
+import { normalize, extractAudio, renderStyle, musicPathFor, mapTime } from '../render/ffmpeg.js'
 import { toSrt } from '../services/srt.js'
 import { failAndRefund } from '../services/montages.js'
 import * as credits from '../services/credits.js'
@@ -26,9 +26,13 @@ const withDir = async (fn) => {
 }
 const loadMontage = (id) => one(`select m.*, s.slug as style_slug, s.config as style_config, s.type_code, s.credit_cost as style_cost,
                                        t.aspect from montages m join styles s on s.id=m.style_id join montage_types t on t.code=s.type_code where m.id=$1`, [id])
-/** Segments of one clip for the .srt: drop what is outside, move the clip to start at 0 (cuts inside still apply in toSrt). */
-const shiftForSrt = (segs, clip) => segs.filter((x) => !x.cut || x.cut !== 'klipdan tashqarida')
-  .map((x) => ({ ...x, start_ms: x.start_ms - clip.start_ms, end_ms: x.end_ms - clip.start_ms }))
+/** Segments re-timed onto the rendered video (after the cuts), for the .srt of a clip. */
+const retime = (segs, ranges) => segs.filter((x) => !x.cut).flatMap((x) => {
+  const a = mapTime(ranges, x.start_ms)
+  if (a === null) return []
+  const b = mapTime(ranges, x.end_ms) ?? a + (x.end_ms - x.start_ms)
+  return [{ ...x, start_ms: Math.round(a), end_ms: Math.round(b) }]
+})
 const setPlan = (id, patch) => q(`update montages set edit_plan = coalesce(edit_plan,'{}'::jsonb) || $2 where id=$1 and status='rendering'`, [id, patch])
 
 /** Retries once, then gives up: transcribe failures cost nothing; render failures are refunded. */
@@ -101,6 +105,7 @@ export async function renderJob({ montageId }) {
   const m = await loadMontage(montageId)
   // a fix re-uses the original montage's normalised source
   const sourceKey = m.edit_plan?.source_key ?? (await one(`select edit_plan->>'source_key' as k from montages where id=$1`, [m.fix_of]))?.k
+  const uploaded = new Set() // keys written by this run: removed again if it gives up
   await attempt(montageId, () => withDir(async (dir) => {
     if (!sourceKey) throw new Error('source missing')
     const src = path.join(dir, 'source.mp4')
@@ -118,14 +123,17 @@ export async function renderJob({ montageId }) {
     for (const [k, clip] of clips.entries()) {
       const segs = clip ? clipSegments(m.transcript ?? [], clip) : (m.transcript ?? [])
       const out = path.join(dir, `out-${k}.mp4`)
-      const { durationMs } = await renderStyle({ ...base, out, segments: segs,
+      if (clip && !segs.some((x) => !x.cut)) throw new Error(`clip ${clip.i + 1} has no speech left`)
+      // a clip seeks close to its start instead of decoding the long source from the beginning
+      const { durationMs, ranges } = await renderStyle({ ...base, out, segments: segs, seekMs: clip ? Math.max(0, clip.start_ms - 2000) : 0,
         onProgress: (p) => setPlan(montageId, { progress: Math.floor((k * 100 + p) / clips.length), stage: clips.length > 1 ? `${k + 1}/${clips.length}-klip` : stage(p) }).catch(() => {}) })
       const name = clip ? `klip-${clip.i + 1}` : 'montaj'
       const outKey = `u/${m.user_id}/m/${montageId}/${name}.mp4`
       const srtKey = `u/${m.user_id}/m/${montageId}/${clip ? `klip-${clip.i + 1}` : 'subtitr'}.srt`
+      uploaded.add(outKey); uploaded.add(srtKey)
       await storage.upload(outKey, out, 'video/mp4')
-      // the .srt follows the output timeline: keep only the clip's segments, shifted to start at 0
-      await storage.putText(srtKey, toSrt(clip ? shiftForSrt(segs, clip) : segs, script), 'application/x-subrip')
+      // a clip's .srt follows the clip video (cuts included); the full montage's .srt keeps the source timing, as before
+      await storage.putText(srtKey, toSrt(clip ? retime(segs, ranges) : segs, script), 'application/x-subrip')
       if (clip) outputs[clip.i] = { key: outKey, srt: srtKey, ms: durationMs }
       firstKeys ??= { outKey, srtKey }
       totalMs += durationMs; bytes += (await stat(out)).size
@@ -140,6 +148,7 @@ export async function renderJob({ montageId }) {
     }
     await enqueue('notify', { montageId, kind: 'done' })
   }), async (e) => {
+    await Promise.allSettled([...uploaded].map((key) => storage.remove(key))) // no orphan clips from a failed run
     await failAndRefund(montageId, `render: ${e.message}`)
     await alertAdmins(`Montaj chiqmadi, kredit qaytarildi (montaj ${montageId.slice(0, 8)}): ${e.message}`.slice(0, 500))
     await enqueue('notify', { montageId, kind: 'failed' })

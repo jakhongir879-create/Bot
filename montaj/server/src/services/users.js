@@ -35,7 +35,10 @@ export async function publicMe(user) {
 export async function deleteAccount(userId) {
   const keys = (await q(`select p.file_key as k from montage_parts p join montages m on m.id=p.montage_id where m.user_id=$1
                          union select output_key from montages where user_id=$1 and output_key is not null
-                         union select srt_key from montages where user_id=$1 and srt_key is not null`, [userId])).rows.map((r) => r.k)
+                         union select srt_key from montages where user_id=$1 and srt_key is not null
+                         union select edit_plan->>'source_key' from montages where user_id=$1 and edit_plan ? 'source_key'
+                         union select o.value->>'key' from montages m, jsonb_each(coalesce(m.edit_plan->'outputs','{}'::jsonb)) o where m.user_id=$1
+                         union select o.value->>'srt' from montages m, jsonb_each(coalesce(m.edit_plan->'outputs','{}'::jsonb)) o where m.user_id=$1`, [userId])).rows.map((r) => r.k).filter(Boolean)
   await q('delete from users where id=$1', [userId]) // cascades montages, lots, ledger; payments are anonymised
   await Promise.allSettled(keys.map((k) => storage.remove(k)))
 }

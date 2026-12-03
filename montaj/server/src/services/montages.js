@@ -100,6 +100,8 @@ export async function setOptions(userId, id, { script, caption, music, clips }) 
     const m = await getOwned(userId, id)
     const all = m.edit_plan?.clips ?? []
     if (!all.length || clips.some((i) => i >= all.length)) throw bad('bad_clips', 'Bunday klip yo\'q')
+    // a re-edit is priced as a fix, so it may only re-render clips that were already paid for
+    if (m.fix_of && clips.some((i) => !all[i].paid)) throw bad('fix_clips', 'Qayta montajda faqat oldin tanlangan kliplarni qayta qilish mumkin. Yangi klip uchun podkastni qayta yuklang.')
     patch.clips = all.map((c, i) => ({ ...c, selected: clips.includes(i) }))
   }
   const r = await one(`update montages set edit_plan = coalesce(edit_plan,'{}'::jsonb) || $3 where id=$1 and user_id=$2 and status='awaiting_approval' returning id`,
@@ -124,6 +126,8 @@ export async function approve(userId, id) {
     const { priority } = await credits.balance(c, userId)
     m.credit_cost = priceOf(m.credit_cost, m.cost_unit, m.duration_ms, selectedClips(m).length)
     if (m.cost_unit === 'clip' && !selectedClips(m).length) throw bad('no_clips', 'Kamida bitta klipni tanlang')
+    const empty = selectedClips(m).find((cl) => !(m.transcript ?? []).some((x) => !x.cut && x.end_ms > cl.start_ms && x.start_ms < cl.end_ms))
+    if (empty) throw bad('empty_clip', 'Tanlangan klipda gap qolmadi: undagi hamma bo\'lak kesilgan. Klipni olib tashlang yoki bo\'lakni qaytaring.')
     if (m.fix_of) {
       await c.query('select id from montages where id=$1 for update', [m.fix_of]) // serialise re-edits of one video
       m.credit_cost = await fixPrice(c, m.fix_of, id)
@@ -163,7 +167,7 @@ export async function requestFix(userId, id) {
     await c.query(`insert into montages (id, user_id, style_id, source_channel, status, transcript, duration_ms, edit_plan, credit_cost, fix_of)
                    values ($1,$2,$3,$4,'awaiting_approval',$5,$6,$7,$8,$9)`,
       [newId, userId, m.style_id, m.source_channel, JSON.stringify(m.transcript), m.duration_ms,
-       { source_key, script, caption, music, clips, title: `${(title ?? 'video').replace(/ \(qayta\)$/, '')} (qayta)` }, await fixPrice(c, id), id])
+       { source_key, script, caption, music, clips: clips?.map((x) => ({ ...x, paid: !!x.selected })), title: `${(title ?? 'video').replace(/ \(qayta\)$/, '')} (qayta)` }, await fixPrice(c, id), id])
     await c.query(`insert into montage_parts (montage_id, ord, role, media, file_key, mime, size_bytes, duration_ms)
                    select $2, ord, role, media, file_key, mime, size_bytes, duration_ms from montage_parts where montage_id=$1`, [id, newId])
     return newId

@@ -176,11 +176,12 @@ export function buildAss({ segments, ranges, aspect, size, captions = true, hook
 }
 
 /** Cuts + captions + loudness. onProgress(0..100). */
-export async function renderStyle({ src, segments, style, aspect, out, workdir, musicPath, onProgress, script = 'latin', caption, reframe }) {
+export async function renderStyle({ src, segments, style, aspect, out, workdir, musicPath, onProgress, script = 'latin', caption, reframe, seekMs = 0 }) {
   const info = await probe(src)
   // "cuts: false" (subtitles only): keep the whole video
   const ranges = style.config?.cuts === false ? [[0, info.durationMs]] : keepRanges(segments, info.durationMs, 60)
   const size = sizeFor(aspect, info)
+  const seek = Math.max(0, Math.min(seekMs, ranges[0][0]))
   const total = ranges.reduce((s, [a, b]) => s + (b - a), 0)
   // the user's choice wins; otherwise the style decides (Dars is captionless by default)
   const captions = caption?.on ?? (style.config?.captions !== false && style.slug !== 'dars')
@@ -198,12 +199,13 @@ export async function renderStyle({ src, segments, style, aspect, out, workdir, 
   const cw = Math.round((info.height * W / H) / 2) * 2
   ranges.forEach(([a, b], i) => {
     const crop = crops ? `,crop=${cw}:${info.height}:${Math.min(info.width - cw, Math.max(0, Math.round(crops[i] * info.width)))}:0,scale=${W}:${H},setsar=1` : ''
-    f.push(`[0:v]trim=start=${a / 1000}:end=${b / 1000},setpts=PTS-STARTPTS${crop}[v${i}]`)
-    f.push(`[0:a]atrim=start=${a / 1000}:end=${b / 1000},asetpts=PTS-STARTPTS,afade=t=in:d=0.02,afade=t=out:st=${Math.max(0, (b - a) / 1000 - 0.02)}:d=0.02[a${i}]`)
+    f.push(`[0:v]trim=start=${(a - seek) / 1000}:end=${(b - seek) / 1000},setpts=PTS-STARTPTS${crop}[v${i}]`)
+    f.push(`[0:a]atrim=start=${(a - seek) / 1000}:end=${(b - seek) / 1000},asetpts=PTS-STARTPTS,afade=t=in:d=0.02,afade=t=out:st=${Math.max(0, (b - a) / 1000 - 0.02)}:d=0.02[a${i}]`)
   })
   f.push(`${ranges.map((_, i) => `[v${i}][a${i}]`).join('')}concat=n=${ranges.length}:v=1:a=1[vc][ac]`)
   f.push(`[vc]ass=${assPath.replace(/:/g, '\\:')}[v]`)
-  const args = ['-y', '-v', 'error', '-i', src]
+  // input seek (fast, keyframe-accurate then decoded to exact time): trims are relative to the seek point
+  const args = ['-y', '-v', 'error', ...(seek ? ['-ss', String(seek / 1000)] : []), '-i', src]
   if (musicPath) {
     args.push('-stream_loop', '-1', '-i', musicPath)
     // the music ducks under the voice (sidechain) and fades out at the end

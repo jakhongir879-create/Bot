@@ -41,7 +41,16 @@ export default function Montage() {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState()
   const [videoUrl, setVideoUrl] = useState()
-  const clipSave = useRef(Promise.resolve())
+  // every option change (clips, script, captions, music) goes through one queue: saved in click order,
+  // and approval waits for it, so the server never charges or renders an older choice
+  const optSave = useRef(Promise.resolve())
+  const optFailed = useRef(null)
+  const saveOption = (patch, apply) => {
+    optSave.current = optSave.current.then(() => api.setMontageOptions(id, patch))
+      .then((r) => { optFailed.current = null; if (r && apply) qc.setQueryData(qk.montage(id), r) },
+        (e) => { optFailed.current = e; setMsg({ kind: 'error', text: errText(t, e) }) })
+    return optSave.current
+  }
   // Transcript saves: debounced, one at a time, always the latest text (bugs W1/W2)
   const save = useRef({ timer: null, latest: null, chain: Promise.resolve() })
   const flushSave = () => {
@@ -86,8 +95,7 @@ export default function Montage() {
         {!loading && m.clips?.length > 0 && (
           <ClipPicker clips={m.clips} cost={m.cost}
             onChange={(idx) => { // one PATCH at a time, in click order: the last choice always lands last
-              clipSave.current = clipSave.current.then(() => api.setMontageOptions(id, { clips: idx }))
-                .then((r) => r && qc.setQueryData(qk.montage(id), r), (e) => setMsg({ kind: 'error', text: errText(t, e) }))
+              saveOption({ clips: idx }, true) // the reply carries the new price
             }} />
         )}
         {!loading && (
@@ -98,7 +106,7 @@ export default function Montage() {
               <RadioGroup.Root aria-label={t('Subtitr yozuvi')} value={m.script ?? 'latin'} className="inline-flex rounded-pill bg-surface-2 p-0.5"
                 onValueChange={(script) => {
                   qc.setQueryData(qk.montage(id), { ...m, script })
-                  api.setMontageOptions(id, { script }).catch((e) => setMsg({ kind: 'error', text: errText(t, e) }))
+                  saveOption({ script })
                 }}>
                 {[['latin', t('Lotin')], ['cyrillic', 'Кирилл']].map(([v, l]) => (
                   <RadioGroup.Item key={v} value={v} className="rounded-pill px-3 py-1 text-sm font-semibold text-text-muted data-[state=checked]:bg-bg data-[state=checked]:text-text data-[state=checked]:shadow-card">{l}</RadioGroup.Item>
@@ -124,13 +132,13 @@ export default function Montage() {
                 sample={forScript((draft ?? m.transcript ?? []).find((s) => !s.cut)?.text ?? '', m.script ?? 'latin') || undefined}
                 onChange={(caption) => {
                   qc.setQueryData(qk.montage(id), { ...m, caption })
-                  api.setMontageOptions(id, { caption }).catch((e) => setMsg({ kind: 'error', text: errText(t, e) }))
+                  saveOption({ caption })
                 }} />
             )}
             <MusicPicker value={m.music}
               onChange={(music) => {
                 qc.setQueryData(qk.montage(id), { ...m, music })
-                api.setMontageOptions(id, { music }).catch((e) => setMsg({ kind: 'error', text: errText(t, e) }))
+                saveOption({ music })
               }} />
           </fieldset>
         )}
@@ -149,6 +157,8 @@ export default function Montage() {
           }}
           onApprove={() => run(async () => {
             await flushSave()
+            await optSave.current
+            if (optFailed.current) throw optFailed.current // never approve a choice the server does not have
             if (save.current.failed) throw save.current.failed // never approve text the server does not have
             return api.approveMontage(id)
           })}
@@ -206,11 +216,11 @@ export default function Montage() {
             {api.downloadSrt && <Button variant="secondary" icon={FileText} onClick={() => api.downloadSrt(m.id, `${m.title}.srt`).catch((e) => setMsg({ kind: 'error', text: errText(t, e) }))}>{t('Subtitr (.srt)')}</Button>}
           </div>
           <section aria-labelledby="fix-h" className="mt-6 rounded-lg bg-surface p-4">
-            <h2 id="fix-h" className="flex items-center gap-2 font-semibold"><Wrench className="size-4" aria-hidden />{t('Subtitrda xato bormi?')}</h2>
-            <p className="mt-1 text-sm text-text-muted">{t("Matnni qayta oching: xato so'zni tuzating yoki kesilgan bo'lakni qaytaring, keyin video qayta montaj qilinadi. Bu videoning birinchi qayta montaji bepul, keyingilari 10 ⚡. Kredit faqat tasdiqlaganingizda yechiladi.")}</p>
+            <h2 id="fix-h" className="flex items-center gap-2 font-semibold"><Wrench className="size-4" aria-hidden />{t("Nimanidir o'zgartirmoqchimisiz?")}</h2>
+            <p className="mt-1 text-sm text-text-muted">{t("Matndagi xato, subtitr ko'rinishi va joyi, musiqa, lotin yoki kirill: hammasini qayta ochib o'zgartirasiz, video qayta montaj qilinadi. Bu videoning birinchi qayta montaji bepul, keyingilari 10 ⚡. Kredit faqat tasdiqlaganingizda yechiladi.")}</p>
             <Button className="mt-3" variant="secondary" loading={busy}
               onClick={async () => { const f = await run(() => api.requestFix(id)); if (f) nav(`/app/montaj/${f.id}`) }}>
-              {t('Matnni tahrirlab qayta montaj qilish')}
+              {t("O'zgartirib qayta montaj qilish")}
             </Button>
           </section>
         </div>
