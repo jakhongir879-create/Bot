@@ -97,7 +97,7 @@ export const listMontages = async () => (await call('GET', '/montages')).map(nor
 export const saveTranscript = async (id, transcript) => norm(await call('PATCH', `/montages/${id}/transcript`, { transcript }))
 export const approveMontage = async (id) => norm(await call('POST', `/montages/${id}/approve`))
 export const cancelMontage = (id) => call('POST', `/montages/${id}/cancel`)
-export const requestFix = async (id, instructions) => norm(await call('POST', `/montages/${id}/fix`, { instructions }))
+export const requestFix = async (id) => norm(await call('POST', `/montages/${id}/fix`, {}))
 export const getDownloadUrl = async (id) => (await call('GET', `/montages/${id}/download`)).url
 export async function downloadSrt(id, filename) {
   const r = await fetch(`${BASE}/montages/${id}/srt`, { credentials: 'include', headers: token ? { authorization: `Bearer ${token}` } : {} })

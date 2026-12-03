@@ -13,6 +13,6 @@ Built in `web/src/pages/Landing.jsx` (route `/`). Every claim on the page is som
 | 7 | **Final CTA** | "Birinchi videongizni bugun montaj qiling" · 5 000 so'm, no subscription | — |
 | — | Footer | links to `/oferta` and `/maxfiylik` (drafts: lawyer + owner details needed) | — |
 
-Left off on purpose: testimonials, user counts, ratings, "trusted by" logos (none exist yet), any mention of another app, Latin/Cyrillic caption choice and free fixes (not built yet).
+Left off on purpose: testimonials, user counts, ratings, "trusted by" logos (none exist yet), any mention of another app, Latin/Cyrillic caption choice (not built yet). The free first re-edit is in the FAQ (built and tested).
 
 Checks: axe (WCAG 2.1 A/AA) on `/`, `/oferta`, `/maxfiylik`: 0 serious/critical. Contrast: tokens 0 AA failures (light + dark); the final CTA uses `on-accent` on `accent` (6.1:1).

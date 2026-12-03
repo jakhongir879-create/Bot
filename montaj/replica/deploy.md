@@ -28,7 +28,7 @@
 5. **Telegram notifications**: tested only with an intercepted API. → needs the real bot token.
 6. **Music**: one optional file; no licensed library. → choose and license music.
 
-Also from `launch-plan.md`: the "fix" button stores the note but does not apply it: hide it or build the LLM step before launch.
+Done since: the "fix" button is now a real re-edit (reopen the text, fix words or restore cuts, re-render; first one free; charged only on approval; tested). Applying free-text notes ("music louder") would need an LLM step: not built.
 
 **Verdict:** a **private beta on a staging setup** (test payments, you hand out credits, 10–20 invited people) is reasonable once you create the accounts below. A **public launch** is not, until items 1, 2, 5 and the legal pages are done.
 

@@ -21,7 +21,7 @@ Suv belgisisiz tayyor video,render,must,yes,yes,
 Tayyor videoni Telegramda yuborish + tayyor bo'lganda xabar,notifications,must,yes,partial,"notify job sends text/video; tested only with an intercepted API, not a live bot"
 Navbat (queue) va paketga qarab ustuvorlik,backend,must,yes,yes,render ish navbati | pg-boss priority from the user's best active package; queue position on S07
 Cheklovlar: 3 ta parallel montaj; 24 soatda 20 video,backend,should,yes,yes,3-active limit in fake API; 24h limit in backend | race-free per user (advisory lock); tested
-Har reelsga 1 bepul tuzatish,montaj,should,yes,partial,"1 free then 10 credits; re-renders, but the written instructions are not applied yet (needs an LLM edit step)"
+Har reelsga 1 bepul tuzatish,montaj,should,yes,yes,"re-edit: reopens the text (fix words, restore cuts), re-renders; first approved re-edit free, then 10; charged only on approval (tested)"
 Studio: tayyor videoda matn/rang/shrift/musiqani o'zgartirish,editor,should,yes,no,
 Subtitr muharriri (20+ uslub; matn/shrift/rang/joy),editor,should,yes,no,
 Editor: kesish / maska / snapping / matn,editor,could,yes,no,katta ish — keyinroq

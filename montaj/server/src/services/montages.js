@@ -15,7 +15,7 @@ export function toPublic(m) {
     id: m.id, status: m.status, title: m.title, styleId: m.style_id, styleSlug: m.style_slug, styleName: m.style_name,
     type: m.type_code, cost: m.credit_cost ?? m.style_cost, charged: m.credits_charged, transcript: m.transcript,
     progress: m.progress ?? null, stage: m.stage ?? null, error: m.status === 'failed' ? 'Montaj chiqmadi, kredit qaytarildi' : null,
-    fixOf: m.fix_of, fixesLeft: m.fix_count > 0 ? 0 : 1, createdAt: m.created_at, approvedAt: m.approved_at,
+    fixOf: m.fix_of, createdAt: m.created_at, approvedAt: m.approved_at,
     finishedAt: m.finished_at, expiresAt: m.expires_at, hasOutput: !!m.output_key, hasSrt: !!m.srt_key,
   }
 }
@@ -92,6 +92,10 @@ export async function approve(userId, id) {
     if (!m) throw notFound('Montaj topilmadi')
     if (m.status !== 'awaiting_approval') return { queued: false }
     const { priority } = await credits.balance(c, userId)
+    if (m.fix_of) {
+      await c.query('select id from montages where id=$1 for update', [m.fix_of]) // serialise re-edits of one video
+      m.credit_cost = await fixPrice(c, m.fix_of, id)
+    }
     await credits.charge(c, userId, m.credit_cost, { montageId: id })
     const text = (m.transcript ?? []).filter((s) => !s.cut).map((s) => s.text).join(' ')
     await c.query(`update montages set status='queued', credit_cost=$2, credits_charged=$2, approved_text=$3, approved_at=now(), priority=$4
@@ -108,27 +112,31 @@ export async function cancel(userId, id) {
 }
 
 export const FIX_COST = 10
-export async function requestFix(userId, id, instructions) {
-  const res = await tx(async (c) => {
+// The price of a re-edit: the first approved re-edit of a video is free, later ones cost FIX_COST.
+async function fixPrice(c, parentId, selfId = null) {
+  const r = await c.query(`select count(*)::int as n from montages where fix_of=$1 and approved_at is not null and id <> coalesce($2::uuid, '00000000-0000-0000-0000-000000000000')`, [parentId, selfId])
+  return r.rows[0].n === 0 ? 0 : FIX_COST
+}
+
+/** Re-edit a finished video: opens a copy at the text-approval step (S06). Nothing is charged until it is approved. */
+export async function requestFix(userId, id) {
+  const newId = await tx(async (c) => {
     const m = (await c.query(`select * from montages where id=$1 and user_id=$2 for update`, [id, userId])).rows[0]
     if (!m) throw notFound('Montaj topilmadi')
-    if (m.status !== 'done') throw conflict('state', 'Faqat tayyor videoni tuzatish mumkin')
-    const free = m.fix_count === 0
+    if (m.status !== 'done') throw conflict('state', 'Faqat tayyor videoni qayta montaj qilish mumkin')
+    const open = await c.query(`select id from montages where fix_of=$1 and status='awaiting_approval' limit 1`, [id])
+    if (open.rows[0]) return open.rows[0].id // one open re-edit at a time: reuse it
     const newId = randomUUID()
-    await c.query(`insert into montages (id, user_id, style_id, source_channel, status, transcript, approved_text, edit_plan,
-                     credit_cost, credits_charged, priority, fix_of, approved_at)
-                   values ($1,$2,$3,$4,'queued',$5,$6,$7,$8,$8,$9,$10,now())`,
-      [newId, userId, m.style_id, m.source_channel, JSON.stringify(m.transcript), m.approved_text,
-       { ...(m.edit_plan ?? {}), title: `${m.edit_plan?.title ?? 'video'} (tuzatish)`, instructions, progress: 0 },
-       free ? 0 : FIX_COST, m.priority, id])
+    const { source_key, title } = m.edit_plan ?? {}
+    await c.query(`insert into montages (id, user_id, style_id, source_channel, status, transcript, duration_ms, edit_plan, credit_cost, fix_of)
+                   values ($1,$2,$3,$4,'awaiting_approval',$5,$6,$7,$8,$9)`,
+      [newId, userId, m.style_id, m.source_channel, JSON.stringify(m.transcript), m.duration_ms,
+       { source_key, title: `${(title ?? 'video').replace(/ \(qayta\)$/, '')} (qayta)` }, await fixPrice(c, id), id])
     await c.query(`insert into montage_parts (montage_id, ord, role, media, file_key, mime, size_bytes, duration_ms)
                    select $2, ord, role, media, file_key, mime, size_bytes, duration_ms from montage_parts where montage_id=$1`, [id, newId])
-    if (!free) await credits.charge(c, userId, FIX_COST, { montageId: newId })
-    await c.query('update montages set fix_count = fix_count + 1 where id=$1', [id])
-    return { id: newId, priority: m.priority }
+    return newId
   })
-  await enqueue('render', { montageId: res.id }, { priority: res.priority, singletonKey: `rd-${res.id}`, retryLimit: 1 })
-  return getOwned(userId, res.id)
+  return getOwned(userId, newId)
 }
 
 /** Called by the render worker when it gives up. Refund + failed, once. */

@@ -149,8 +149,7 @@ export function createApp({ telegramWebhook } = {}) {
   app.post('/montages/:id/approve', requireUser, ah(async (req, res) => res.json(montages.toPublic(await montages.approve(req.user.id, id(req))))))
   app.post('/montages/:id/cancel', requireUser, ah(async (req, res) => { await montages.cancel(req.user.id, id(req)); res.sendStatus(204) }))
   app.post('/montages/:id/fix', requireUser, ah(async (req, res) => {
-    const { instructions } = body(z.object({ instructions: z.string().trim().min(1).max(500) }), req)
-    res.status(201).json(montages.toPublic(await montages.requestFix(req.user.id, id(req), instructions)))
+    res.status(201).json(montages.toPublic(await montages.requestFix(req.user.id, id(req))))
   }))
   app.get('/montages/:id/download', requireUser, ah(async (req, res) => {
     const m = await montages.getOwned(req.user.id, id(req))

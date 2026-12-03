@@ -33,7 +33,6 @@ export default function Montage() {
   const { data: me } = useMe()
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState()
-  const [fixText, setFixText] = useState('')
   const [videoUrl, setVideoUrl] = useState()
   useEffect(() => {
     if (m?.status === 'done' && m.hasOutput) api.getDownloadUrl(m.id).then(setVideoUrl).catch(() => {})
@@ -115,15 +114,11 @@ export default function Montage() {
             {api.downloadSrt && <Button variant="secondary" icon={FileText} onClick={() => api.downloadSrt(m.id, `${m.title}.srt`).catch((e) => setMsg({ kind: 'error', text: e.message }))}>Subtitr (.srt)</Button>}
           </div>
           <section aria-labelledby="fix-h" className="mt-6 rounded-lg bg-surface p-4">
-            <h2 id="fix-h" className="flex items-center gap-2 font-semibold"><Wrench className="size-4" aria-hidden />Nimadir yoqmadimi?</h2>
-            <p className="mt-1 text-sm text-text-muted">{m.fixesLeft > 0 ? 'Bitta tuzatish bepul.' : 'Tuzatish: 10 kredit.'} Nimani o'zgartirish kerakligini yozing.</p>
-            <label htmlFor="fix" className="sr-only">Tuzatish izohi</label>
-            <textarea id="fix" value={fixText} onChange={(e) => setFixText(e.target.value)} rows={3} maxLength={500}
-              placeholder="Masalan: musiqa balandroq, 0:10 dagi so'z «reja» bo'lsin"
-              className="mt-3 w-full rounded-md border border-border-input bg-bg p-3 text-sm" />
-            <Button className="mt-2" variant="secondary" loading={busy} disabled={!fixText.trim()}
-              onClick={async () => { const f = await run(() => api.requestFix(id, fixText)); if (f) nav(`/app/montaj/${f.id}`) }}>
-              Tuzatishga yuborish
+            <h2 id="fix-h" className="flex items-center gap-2 font-semibold"><Wrench className="size-4" aria-hidden />Subtitrda xato bormi?</h2>
+            <p className="mt-1 text-sm text-text-muted">Matnni qayta oching: xato so'zni tuzating yoki kesilgan bo'lakni qaytaring, keyin video qayta montaj qilinadi. Bu videoning birinchi qayta montaji bepul, keyingilari 10 ⚡. Kredit faqat tasdiqlaganingizda yechiladi.</p>
+            <Button className="mt-3" variant="secondary" loading={busy}
+              onClick={async () => { const f = await run(() => api.requestFix(id)); if (f) nav(`/app/montaj/${f.id}`) }}>
+              Matnni tahrirlab qayta montaj qilish
             </Button>
           </section>
         </div>

@@ -126,6 +126,7 @@ export default function Landing() {
             { q: 'O\'zbekchani to\'g\'ri yozadimi?', a: 'Ko\'pincha ha, lekin hamma vaqt emas: sheva, shovqin va ruscha so\'zlar xato berishi mumkin. Shuning uchun montajdan oldin matnni o\'zingiz ko\'rasiz va tuzatasiz.' },
             { q: 'Qancha kutaman?', a: 'Bir daqiqalik video odatda bir necha daqiqada tayyor bo\'ladi. Kutib o\'tirish shart emas: tayyor bo\'lganda Telegram\'ga yuboramiz.' },
             { q: 'Pulim qachon yechiladi?', a: 'Faqat siz paket yoki sinovni sotib olganingizda. Obuna va avtomatik to\'lov yo\'q. Kredit esa faqat matnni tasdiqlaganingizda yechiladi.' },
+            { q: 'Subtitrda xato qolsa-chi?', a: 'Tayyor videodan keyin matnni qayta ochasiz: so\'zni tuzatasiz yoki kesilgan bo\'lakni qaytarasiz, video qayta montaj qilinadi. Har videoning birinchi qayta montaji bepul.' },
             { q: 'Montaj chiqmasa-chi?', a: 'Bizning tomondagi xato bo\'lsa, kreditlar avtomatik qaytadi, qo\'shimcha so\'rash shart emas.' },
             { q: 'Qanday videolar bo\'ladi?', a: 'MP4 yoki MOV, reels uchun 3 daqiqagacha, YouTube dars uchun 30 daqiqagacha. Telegram bot orqali 20 MB gacha, kattarog\'ini sayt orqali yuklaysiz.' },
             { q: 'Videolarim qayerga ketadi?', a: 'Faqat montaj uchun ishlatiladi, reklama yoki AI o\'qitishga berilmaydi. Tayyor video 7 kun saqlanadi, keyin o\'chiriladi. Hisobni o\'chirsangiz, hammasi o\'chadi.' },

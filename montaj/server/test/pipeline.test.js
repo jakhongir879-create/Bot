@@ -62,19 +62,30 @@ test('pipeline: transcribe -> approve -> render produces a cut 1080x1920 video w
   assert.equal((await c.get('/me')).body.balance, 105)
 })
 
-test('fix: first is free, second costs 10; render failure refunds exactly once', { timeout: 120_000 }, async () => {
+test('re-edit: opens the text again, the edit reaches the new video; first approved re-edit free, then 10; failures refund once', { timeout: 180_000 }, async () => {
   const c = await login(9002); await buy(c)
   const id = await uploaded(c)
   await transcribeJob({ montageId: id }); await c.post(`/montages/${id}/approve`); await renderJob({ montageId: id })
   assert.equal((await c.get('/me')).body.balance, 115)
-  const f1 = await c.post(`/montages/${id}/fix`, { instructions: 'musiqa balandroq' })
+  // 1st re-edit: back at S06 with the same text, nothing charged yet
+  const f1 = await c.post(`/montages/${id}/fix`)
   assert.equal(f1.status, 201)
-  assert.equal((await c.get('/me')).body.balance, 115, 'first fix free')
+  assert.equal(f1.body.status, 'awaiting_approval'); assert.equal(f1.body.cost, 0)
+  assert.equal((await c.post(`/montages/${id}/fix`)).body.id, f1.body.id, 'one open re-edit per video')
+  const t = f1.body.transcript.map((s, i) => (i === 0 ? { ...s, text: 'Tuzatilgan matn' } : s))
+  assert.equal((await c.patch(`/montages/${f1.body.id}/transcript`, { transcript: t })).status, 200)
+  assert.equal((await c.post(`/montages/${f1.body.id}/approve`)).body.status, 'queued')
   await renderJob({ montageId: f1.body.id })
   assert.equal((await c.get(`/montages/${f1.body.id}`)).body.status, 'done')
-  const f2 = await c.post(`/montages/${id}/fix`, { instructions: 'yana' })
-  assert.equal((await c.get('/me')).body.balance, 105, 'second fix costs 10')
-  // break the source: two attempts fail -> failed + refund
+  assert.match((await c.get(`/montages/${f1.body.id}/srt`)).body, /Tuzatilgan matn/)
+  assert.equal((await c.get('/me')).body.balance, 115, 'first re-edit free')
+  // 2nd re-edit of the same video costs 10, and only on approval
+  const f2 = await c.post(`/montages/${id}/fix`)
+  assert.equal(f2.body.cost, 10)
+  assert.equal((await c.get('/me')).body.balance, 115, 'nothing charged before approval')
+  await c.post(`/montages/${f2.body.id}/approve`)
+  assert.equal((await c.get('/me')).body.balance, 105, 'second re-edit costs 10')
+  // break the source: two attempts fail -> failed + refund, once
   await pool.query(`update montages set edit_plan = edit_plan || '{"source_key":"u/none/missing.mp4"}' where id=$1`, [f2.body.id])
   await assert.rejects(renderJob({ montageId: f2.body.id }))
   await pool.query(`update montages set status='queued' where id=$1`, [f2.body.id])

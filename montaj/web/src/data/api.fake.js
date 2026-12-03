@@ -63,7 +63,7 @@ export async function createMontage({ styleId, file }) {
   const m = {
     id: uid(), styleId, styleName: style.name, type: style.type, cost: style.cost,
     title: (file?.name ?? 'video').replace(/\.[^.]+$/, '').slice(0, 80),
-    status: 'uploading', progress: 0, createdAt: Date.now(), transcript: null, fixesLeft: 1,
+    status: 'uploading', progress: 0, createdAt: Date.now(), transcript: null,
   }
   db.montages.unshift(m); save()
   return m
@@ -118,17 +118,17 @@ export async function cancelMontage(id) {
   m.status = 'cancelled'; save()
 }
 
-export async function requestFix(id, instructions) {
+export async function requestFix(id) {
   await wait()
   const m = find(id)
-  if (m.status !== 'done') throw new ApiError('state', 'Faqat tayyor videoni tuzatish mumkin')
-  const free = m.fixesLeft > 0
-  if (!free && db.credits < 10) throw new ApiError('no_credits', 'Tuzatish uchun 10 kredit kerak')
-  if (free) m.fixesLeft -= 1; else db.credits -= 10
-  const fix = { ...structuredClone(m), id: uid(), fixOf: m.id, title: `${m.title} (tuzatish)`, instructions,
-    status: 'queued', approvedAt: Date.now(), createdAt: Date.now(), queue: 0, charged: free ? 0 : 10, fixesLeft: 0 }
+  if (m.status !== 'done') throw new ApiError('state', 'Faqat tayyor videoni qayta montaj qilish mumkin')
+  const open = db.montages.find((x) => x.fixOf === m.id && x.status === 'awaiting_approval')
+  if (open) return structuredClone(open)
+  const approvedFixes = db.montages.filter((x) => x.fixOf === m.id && x.approvedAt).length
+  const fix = { ...structuredClone(m), id: uid(), fixOf: m.id, title: `${m.title.replace(/ \(qayta\)$/, '')} (qayta)`, status: 'awaiting_approval',
+    approvedAt: null, createdAt: Date.now(), cost: approvedFixes === 0 ? 0 : 10, charged: 0, progress: 0 }
   db.montages.unshift(fix); save()
-  return fix
+  return structuredClone(fix)
 }
 
 // Fake render timeline: queued 3s -> rendering 0..100% over 10s -> done (or failed for titles containing "xato").

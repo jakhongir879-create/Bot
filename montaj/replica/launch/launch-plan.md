@@ -7,7 +7,7 @@
 3. Owner details in `/oferta` and `/maxfiylik` filled, lawyer read them; refund decision made (`pricing.md`).
 4. Unit cost per reels measured and below the price with margin.
 5. The bot tested in a real chat end to end (manual checklist in `test-plan.md`).
-6. The "fix" button either applies the user's note or is hidden (today it re-renders without the note).
+6. ~~The "fix" button~~: done: it is now a text re-edit that really changes the video (tested).
 
 ## Before launch: a beta list
 

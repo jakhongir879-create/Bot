@@ -77,15 +77,21 @@ test.describe('F02 reels with a package', () => {
     await expect(page).toHaveURL(/\/app\/balans$/)
   })
 
-  test('F03-H1 first fix is free and renders a new video', async ({ page, signIn }) => {
+  test('F03-H1 re-edit: fix a word in the text, re-render for free, the fix is in the captions', async ({ page, signIn, a11y }) => {
     await signIn({ credits: 100 })
-    await uploadAndWaitForText(page)
+    const id = await uploadAndWaitForText(page)
     await page.getByRole('button', { name: 'Tasdiqlash va montaj qilish' }).click()
     await expect(page.getByRole('heading', { name: 'Video tayyor' })).toBeVisible({ timeout: 90_000 })
-    await page.getByLabel('Tuzatish izohi').fill('Musiqa balandroq bo\'lsin')
-    await page.getByRole('button', { name: 'Tuzatishga yuborish' }).click()
+    await page.getByRole('button', { name: 'Matnni tahrirlab qayta montaj qilish' }).click()
+    await expect(page.getByRole('heading', { name: 'Matnni tekshiring' })).toBeVisible()
+    expect(page.url()).not.toContain(id)
+    await a11y('S06 re-edit')
+    await page.getByRole('textbox').first().fill('Tuzatilgan birinchi gap')
+    await page.waitForTimeout(1500) // autosave
+    await page.getByRole('button', { name: 'Tasdiqlash va montaj qilish' }).click()
     await expect(page.getByRole('heading', { name: 'Video tayyor' })).toBeVisible({ timeout: 90_000 })
-    await expect(page.getByText(/\(tuzatish\)/).first()).toBeVisible()
+    const newId = page.url().split('/').pop()
+    expect(await (await page.request.get(`${API}/montages/${newId}/srt`)).text()).toContain('Tuzatilgan birinchi gap')
     expect((await (await page.request.get(`${API}/me`)).json()).balance).toBe(115)
   })
 })
