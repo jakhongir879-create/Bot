@@ -48,7 +48,7 @@ No annual plan: there is no subscription to discount. Biznes and Agentlik get a 
 - [x] failed montage → credits back automatically, once (tested)
 - [x] one trial per account (tested)
 - [x] payment history on S15
-- [ ] receipt message in Telegram after each payment (small: add to the notify job)
+- [x] receipt message in Telegram after each payment: package, amount, credits added, expiry date, new balance (tested)
 - [ ] fiscal receipt (OFD / soliq.uz requirement for payments in Uzbekistan): ask Payme/Click which fiscalization they provide
 
 ## What to create in the payment cabinets (the owner does this)

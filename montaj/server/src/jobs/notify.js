@@ -8,6 +8,21 @@ import { storage } from '../storage/index.js'
 
 let api
 const tg = () => (api ??= new Api(config.TELEGRAM_BOT_TOKEN))
+/** Tests only: swap in an Api whose calls are intercepted. */
+export function _setApi(a) { api = a }
+const som = (tiyin) => new Intl.NumberFormat('ru-RU').format(tiyin / 100).replace(/\u00a0/g, ' ')
+const day = (d) => new Date(d).toLocaleDateString('ru-RU', { timeZone: 'Asia/Tashkent' })
+
+export async function sendReceipt(p) {
+  await tg().sendMessage(p.telegram_id,
+    `✅ To'lov qabul qilindi: ${p.package_name}, ${som(p.amount_tiyin)} so'm (${p.provider === 'payme' ? 'Payme' : p.provider === 'click' ? 'Click' : p.provider}).\n` +
+    `Hisobingizga ${p.credits} ⚡ qo'shildi${p.expires_at ? `, ${day(p.expires_at)} gacha amal qiladi` : ''}.\nBalans: ${p.balance} ⚡\n\nTo'lov raqami: ${p.id.slice(0, 8)}`,
+    { reply_markup: new InlineKeyboard().webApp('Yangi montaj', appUrl('/app')) })
+}
+
+export async function sendAdmin(text) {
+  for (const id of config.adminIds) await tg().sendMessage(id, `⚠️ ${text}`).catch((e) => console.error('[admin alert]', e.message))
+}
 const appUrl = (p) => `${config.WEB_ORIGIN}${p}`
 const TG_UPLOAD_MAX = 49 * 1024 * 1024
 

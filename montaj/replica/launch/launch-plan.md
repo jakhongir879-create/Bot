@@ -19,7 +19,7 @@
 
 - Errors: Sentry (free tier) on the API, worker and web.
 - Product analytics without third-party cookies: Plausible or self-hosted Umami for the site; for the funnel, our own DB already has it: sign-ins → uploads → approved → done → paid. Write one SQL view for the daily funnel.
-- Admin alert in Telegram for: failed renders, payment webhook errors, STT errors.
+- Admin alert in Telegram for: failed renders, payment webhook errors, STT errors: **built** (set `ADMIN_TELEGRAM_IDS`).
 
 ## Where the target users are
 

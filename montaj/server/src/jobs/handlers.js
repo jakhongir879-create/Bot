@@ -12,7 +12,8 @@ import { normalize, extractAudio, renderStyle } from '../render/ffmpeg.js'
 import { toSrt } from '../services/srt.js'
 import { failAndRefund } from '../services/montages.js'
 import * as credits from '../services/credits.js'
-import { notifyUser } from './notify.js'
+import { notifyUser, sendReceipt, sendAdmin } from './notify.js'
+import { alertAdmins } from '../queue.js'
 
 const MAX_ATTEMPTS = 2
 const MAX_SOURCE_MS = { reels: 3 * 60_000, youtube: 30 * 60_000 }
@@ -61,6 +62,7 @@ export async function transcribeJob({ montageId }) {
     if (r) await enqueue('notify', { montageId, kind: 'awaiting_approval' })
   }), async (e) => {
     await q(`update montages set status='failed', error=$2 where id=$1 and status='transcribing'`, [montageId, `transcribe: ${e.message}`.slice(0, 500)])
+    await alertAdmins(`Matnga aylantirish xatosi (montaj ${montageId.slice(0, 8)}): ${e.message}`.slice(0, 500))
     await enqueue('notify', { montageId, kind: 'failed' })
   })
 }
@@ -94,11 +96,24 @@ export async function renderJob({ montageId }) {
     await enqueue('notify', { montageId, kind: 'done' })
   }), async (e) => {
     await failAndRefund(montageId, `render: ${e.message}`)
+    await alertAdmins(`Montaj chiqmadi, kredit qaytarildi (montaj ${montageId.slice(0, 8)}): ${e.message}`.slice(0, 500))
     await enqueue('notify', { montageId, kind: 'failed' })
   })
 }
 
-export async function notifyJob({ montageId, kind }) {
+export async function notifyJob({ montageId, paymentId, kind, text }) {
+  if (!config.TELEGRAM_BOT_TOKEN) return
+  if (kind === 'admin') return sendAdmin(text)
+  if (kind === 'payment') {
+    // only for a payment that really is paid (the job may outlive a rolled-back transaction)
+    const p = await one(`select p.id, p.amount_tiyin, p.provider, k.name as package_name, u.telegram_id, l.granted as credits, l.expires_at,
+                                (select coalesce(sum(remaining),0)::int from credit_lots x where x.user_id=p.user_id and x.kind='montage'
+                                   and x.remaining>0 and (x.expires_at is null or x.expires_at>now())) as balance
+                         from payments p join packages k on k.id=p.package_id join users u on u.id=p.user_id
+                         left join credit_lots l on l.payment_id=p.id where p.id=$1 and p.status='paid'`, [paymentId])
+    if (p?.telegram_id) await sendReceipt(p)
+    return
+  }
   const m = await one(`select m.*, u.telegram_id, s.name as style_name, s.credit_cost, m.edit_plan->>'title' as title
                        from montages m join users u on u.id=m.user_id join styles s on s.id=m.style_id where m.id=$1`, [montageId])
   if (!m?.telegram_id || !config.TELEGRAM_BOT_TOKEN) return
@@ -127,7 +142,10 @@ export async function cleanupFilesJob() {
 
 export async function stuckMontagesJob() {
   const stuck = (await q(`select id from montages where status='rendering' and updated_at < now() - interval '30 minutes'`)).rows
-  for (const { id } of stuck) { await failAndRefund(id, 'render timeout'); await enqueue('notify', { montageId: id, kind: 'failed' }) }
+  for (const { id } of stuck) {
+    await failAndRefund(id, 'render timeout'); await enqueue('notify', { montageId: id, kind: 'failed' })
+    await alertAdmins(`Montaj 30 daqiqadan oshdi, to'xtatildi va kredit qaytarildi (montaj ${id.slice(0, 8)})`)
+  }
   await q(`update montages set status='cancelled', error='upload not finished' where status='uploading' and created_at < now() - interval '6 hours'`)
   await q(`update montages set status='failed', error='transcribe timeout' where status='transcribing' and updated_at < now() - interval '1 hour'`)
 }

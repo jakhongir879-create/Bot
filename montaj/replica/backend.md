@@ -27,7 +27,7 @@ Processes: **API** (`npm start`: HTTP + Telegram bot) and **worker** (`npm run w
 | Render (FFmpeg) | normalise 1–3 parts to 1080×1920 or 1920×1080; cut pauses/fillers/stutters; captions with the active word highlighted; hook headline (Sarlavha); loudness −14 LUFS; optional music; progress % |
 | Payments | Payme Merchant API (JSON-RPC: Check/Create/Perform/Cancel/CheckTransaction/GetStatement) and Click SHOP API (prepare/complete, MD5 sign): idempotent, a duplicate perform/complete grants once |
 | Bot | /start (+ `ref_` links), /balans, video/voice in chat (≤20 MB) → style keyboard → montage; approve button; >20 MB → Mini App upload |
-| Jobs | transcribe, render (retried once, then failed + refunded), notify, expire-credits (hourly), cleanup-files (daily 03:13 Tashkent), stuck-montages (every 10 min) |
+| Jobs | transcribe, render (retried once, then failed + refunded), notify (montage status, payment receipts, admin alerts), expire-credits (hourly), cleanup-files (daily 03:13 Tashkent), stuck-montages (every 10 min) |
 
 ## Not done / not verified: be honest about these
 

@@ -2,6 +2,7 @@ import { q, one, tx } from '../db.js'
 import { bad, notFound, conflict } from '../errors.js'
 import { config } from '../config.js'
 import * as credits from '../services/credits.js'
+import { enqueue } from '../queue.js'
 
 export async function listPackages() {
   return (await q(`select slug, name, kind, credits, price_tiyin, valid_days, queue_priority, free_fixes from packages where is_active order by sort`)).rows
@@ -44,6 +45,8 @@ export async function markPaid(c, paymentId, { providerTxnId, raw } = {}) {
   if (trial) await c.query('insert into trial_uses (user_id, payment_id) values ($1,$2) on conflict (user_id) do nothing', [p.user_id, paymentId])
   await credits.grant(c, { userId: p.user_id, kind: p.kind === 'subtitle' ? 'subtitle' : 'montage', source: trial ? 'trial' : 'purchase',
     paymentId, amount: p.credits, validDays: p.valid_days, priority: p.queue_priority, note: `package ${p.package_id}` })
+  // receipt in Telegram; sent after a short delay and only if the payment is still paid then
+  await enqueue('notify', { kind: 'payment', paymentId }, { singletonKey: `pay-${paymentId}`, startAfter: 5 }).catch((e) => console.error('[receipt]', e.message))
   return true
 }
 

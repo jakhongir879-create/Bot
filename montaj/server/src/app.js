@@ -14,6 +14,7 @@ import * as pay from './payments/service.js'
 import * as payme from './payments/payme.js'
 import * as click from './payments/click.js'
 import { storage } from './storage/index.js'
+import { alertAdmins } from './queue.js'
 import { toSrt } from './services/srt.js'
 
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next)
@@ -192,6 +193,7 @@ export function createApp({ telegramWebhook } = {}) {
     if (err.type === 'entity.too.large') return res.status(413).json({ error: 'too_large', message: 'So\'rov juda katta' })
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'invalid', message: 'JSON xato' })
     console.error(`[api] ${req.method} ${req.path}`, err) // no bodies/tokens in logs
+    if (req.path.startsWith('/webhooks/')) alertAdmins(`To'lov/webhook xatosi: ${req.method} ${req.path}: ${err.message}`.slice(0, 500))
     res.status(500).json({ error: 'server', message: 'Serverda xato. Birozdan keyin urinib ko\'ring.' })
   })
   return app
