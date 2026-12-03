@@ -1,0 +1,60 @@
+import { test, before, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { resetDb, pool } from './helpers.js'
+import { createBot } from '../src/bot.js'
+import { stopBoss } from '../src/queue.js'
+
+let bot, sent
+before(async () => {
+  await resetDb()
+  bot = createBot()
+  bot.botInfo = { id: 1, is_bot: true, first_name: 'Montaj', username: 'montaj_test_bot', can_join_groups: false, can_read_all_group_messages: false, supports_inline_queries: false }
+  sent = []
+  bot.api.config.use(async (_prev, method, payload) => { sent.push({ method, payload }); return { ok: true, result: method === 'sendMessage' ? { message_id: 1 } : true } })
+})
+after(async () => { await stopBoss(); await pool.end() })
+
+const from = { id: 777, is_bot: false, first_name: 'Ali' }
+const chat = { id: 777, type: 'private', first_name: 'Ali' }
+let uid = 1
+const msg = (extra) => ({ update_id: uid++, message: { message_id: uid, date: Math.floor(Date.now() / 1000), chat, from, ...extra } })
+const cb = (data) => ({ update_id: uid++, callback_query: { id: String(uid), from, chat_instance: '1', data, message: { message_id: 5, date: 0, chat, text: 'x' } } })
+const last = (method) => [...sent].reverse().find((s) => s.method === method)?.payload
+
+test('/start creates the user and offers the Mini App; ?start=ref_ links a referrer', async () => {
+  await bot.handleUpdate(msg({ text: '/start', entities: [{ type: 'bot_command', offset: 0, length: 6 }] }))
+  assert.match(last('sendMessage').text, /montaj qilib beraman/)
+  assert.ok(last('sendMessage').reply_markup.inline_keyboard[0][0].web_app.url.endsWith('/app'))
+  const u = (await pool.query('select ref_code from users where telegram_id=777')).rows[0]
+  const friend = { ...from, id: 778 }
+  await bot.handleUpdate({ update_id: uid++, message: { message_id: 9, date: 0, chat: { ...chat, id: 778 }, from: friend, text: `/start ref_${u.ref_code}`, entities: [{ type: 'bot_command', offset: 0, length: 6 }] } })
+  const f = (await pool.query('select referred_by is not null as linked from users where telegram_id=778')).rows[0]
+  assert.equal(f.linked, true)
+})
+
+test('video: >20 MB is sent to the app, small one gets the style keyboard, voice only shows voice styles', async () => {
+  await bot.handleUpdate(msg({ video: { file_id: 'big', file_unique_id: 'b', width: 1, height: 1, duration: 10, mime_type: 'video/mp4', file_size: 30 * 1024 * 1024 } }))
+  assert.match(last('sendMessage').text, /20 MB dan katta/)
+  await bot.handleUpdate(msg({ video: { file_id: 'small', file_unique_id: 's', width: 1, height: 1, duration: 10, mime_type: 'video/mp4', file_size: 1000 } }))
+  const kb = last('sendMessage').reply_markup.inline_keyboard.map((r) => r[0].callback_data)
+  assert.deepEqual(kb, ['st:sof', 'st:sarlavha', 'st:dars'])
+  await bot.handleUpdate(msg({ voice: { file_id: 'v', file_unique_id: 'v', duration: 5, mime_type: 'audio/ogg', file_size: 500 } }))
+  assert.deepEqual(last('sendMessage').reply_markup.inline_keyboard.map((r) => r[0].callback_data), ['st:dars'])
+  await bot.handleUpdate(msg({ document: { file_id: 'd', file_unique_id: 'd', mime_type: 'application/pdf', file_size: 10 } }))
+  assert.match(last('sendMessage').text, /Faqat MP4/)
+})
+
+test('approve button without credits points to top-up; someone else\'s montage is refused', async () => {
+  const u = (await pool.query('select id from users where telegram_id=777')).rows[0]
+  const m = (await pool.query(`insert into montages (user_id, style_id, source_channel, status, transcript)
+    select $1, id, 'telegram', 'awaiting_approval', '[]' from styles where slug='sof' returning id`, [u.id])).rows[0]
+  await bot.handleUpdate(cb(`ap:${m.id}`))
+  assert.match(last('sendMessage').text, /Kredit yetarli emas/)
+  const other = (await pool.query('select id from users where telegram_id=778')).rows[0]
+  const m2 = (await pool.query(`insert into montages (user_id, style_id, source_channel, status, transcript)
+    select $1, id, 'telegram', 'awaiting_approval', '[]' from styles where slug='sof' returning id`, [other.id])).rows[0]
+  sent.length = 0
+  await bot.handleUpdate(cb(`ap:${m2.id}`))
+  assert.equal(last('answerCallbackQuery').show_alert, true)
+  assert.match(last('answerCallbackQuery').text, /topilmadi/)
+})

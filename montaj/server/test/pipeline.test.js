@@ -1,0 +1,160 @@
+import { test, before, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { readFileSync, mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { createHash } from 'node:crypto'
+import { resetDb, startServer, client, pool } from './helpers.js'
+import { signInitData } from '../src/auth/telegram.js'
+import { stopBoss } from '../src/queue.js'
+import { transcribeJob, renderJob, expireCreditsJob, stuckMontagesJob } from '../src/jobs/handlers.js'
+import { probe } from '../src/render/ffmpeg.js'
+import { storage } from '../src/storage/index.js'
+
+let srv, video
+before(async () => {
+  await resetDb(); srv = await startServer()
+  const dir = mkdtempSync(path.join(tmpdir(), 'mt-vid-'))
+  video = path.join(dir, 'in.mp4') // 8 s, portrait 720x1280, with audio
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=720x1280:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=300',
+    '-t', '8', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-shortest', video])
+})
+after(async () => { await srv.close(); await stopBoss(); await pool.end() })
+
+const now = () => Math.floor(Date.now() / 1000)
+async function login(id) {
+  const c = client(srv.base)
+  await c.post('/auth/telegram/webapp', { initData: signInitData({ auth_date: now(), user: { id, first_name: 'T' } }, '123456:TEST-TOKEN') })
+  return c
+}
+async function buy(c, slug = 'boshlash') {
+  const p = await c.post('/payments', { packageSlug: slug, provider: 'payme' })
+  await c.post(`/payments/${p.body.payment.id}/test-complete`)
+}
+async function uploaded(c, style = 'sof') {
+  const bytes = readFileSync(video)
+  const m = await c.post('/montages', { styleId: style, parts: [{ mime: 'video/mp4', size: bytes.length, name: 'dars.mp4' }] })
+  assert.equal((await fetch(m.body.uploads[0].url, { method: 'PUT', body: bytes })).status, 200)
+  await c.post(`/montages/${m.body.id}/uploaded`)
+  return m.body.id
+}
+
+test('pipeline: transcribe -> approve -> render produces a cut 1080x1920 video with captions and srt', { timeout: 120_000 }, async () => {
+  const c = await login(9001); await buy(c)
+  const id = await uploaded(c, 'sarlavha')
+  await transcribeJob({ montageId: id })
+  const m1 = (await c.get(`/montages/${id}`)).body
+  assert.equal(m1.status, 'awaiting_approval')
+  assert.ok(m1.transcript.some((s) => s.cut), 'fake STT has a filler/pause to cut')
+  assert.equal((await c.post(`/montages/${id}/approve`)).body.status, 'queued')
+  await renderJob({ montageId: id })
+  const m2 = (await c.get(`/montages/${id}`)).body
+  assert.equal(m2.status, 'done', JSON.stringify(m2))
+  assert.equal(m2.progress, 100)
+  const row = (await pool.query('select output_key, srt_key, duration_ms from montages where id=$1', [id])).rows[0]
+  const out = await probe(storage.file(row.output_key))
+  assert.equal(out.width, 1080); assert.equal(out.height, 1920); assert.ok(out.hasAudio)
+  assert.ok(out.durationMs < row.duration_ms - 300, `cuts shorten the video (${out.durationMs} < ${row.duration_ms})`)
+  const dl = await c.get(`/montages/${id}/download`)
+  assert.equal((await fetch(dl.body.url)).status, 200)
+  assert.match(readFileSync(storage.file(row.srt_key), 'utf8'), /^1\n00:00:00,\d{3} --> /)
+  assert.equal((await c.get('/me')).body.balance, 50)
+})
+
+test('fix: first is free, second costs 10; render failure refunds exactly once', { timeout: 120_000 }, async () => {
+  const c = await login(9002); await buy(c)
+  const id = await uploaded(c)
+  await transcribeJob({ montageId: id }); await c.post(`/montages/${id}/approve`); await renderJob({ montageId: id })
+  assert.equal((await c.get('/me')).body.balance, 60)
+  const f1 = await c.post(`/montages/${id}/fix`, { instructions: 'musiqa balandroq' })
+  assert.equal(f1.status, 201)
+  assert.equal((await c.get('/me')).body.balance, 60, 'first fix free')
+  await renderJob({ montageId: f1.body.id })
+  assert.equal((await c.get(`/montages/${f1.body.id}`)).body.status, 'done')
+  const f2 = await c.post(`/montages/${id}/fix`, { instructions: 'yana' })
+  assert.equal((await c.get('/me')).body.balance, 50, 'second fix costs 10')
+  // break the source: two attempts fail -> failed + refund
+  await pool.query(`update montages set edit_plan = edit_plan || '{"source_key":"u/none/missing.mp4"}' where id=$1`, [f2.body.id])
+  await assert.rejects(renderJob({ montageId: f2.body.id }))
+  await pool.query(`update montages set status='queued' where id=$1`, [f2.body.id])
+  await renderJob({ montageId: f2.body.id })
+  assert.equal((await c.get(`/montages/${f2.body.id}`)).body.status, 'failed')
+  assert.equal((await c.get('/me')).body.balance, 60, 'refunded')
+  await stuckMontagesJob(); await renderJob({ montageId: f2.body.id })
+  assert.equal((await c.get('/me')).body.balance, 60, 'no double refund')
+})
+
+test('credits expire after 30 days; the soonest-expiring lot is used first', async () => {
+  const c = await login(9003); await buy(c); await buy(c)
+  const uid = (await pool.query('select id from users where telegram_id=9003')).rows[0].id
+  await pool.query(`update credit_lots set expires_at = now() + interval '1 day' where id = (select id from credit_lots where user_id=$1 order by created_at limit 1)`, [uid])
+  const id = await uploaded(c)
+  await transcribeJob({ montageId: id }); await c.post(`/montages/${id}/approve`)
+  const lots = (await pool.query(`select remaining from credit_lots where user_id=$1 order by expires_at`, [uid])).rows.map((r) => r.remaining)
+  assert.deepEqual(lots, [60, 100])
+  await pool.query(`update credit_lots set expires_at = now() - interval '1 minute' where user_id=$1 and remaining=60`, [uid])
+  await expireCreditsJob()
+  assert.equal((await c.get('/me')).body.balance, 100)
+  const led = (await pool.query(`select delta from credit_ledger where user_id=$1 and reason='expire'`, [uid])).rows
+  assert.deepEqual(led, [{ delta: -60 }])
+})
+
+// ---- Payme --------------------------------------------------------------------------------
+const paymeCall = (method, params, key = 'payme-test-key') => fetch(`${srv.base}/webhooks/payme`, {
+  method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Basic ' + Buffer.from(`Paycom:${key}`).toString('base64') },
+  body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+}).then((r) => r.json())
+
+test('payme: auth, check, create, perform twice grants once, cancel after perform refused', async () => {
+  const c = await login(9101)
+  const p = (await c.post('/payments', { packageSlug: 'faol', provider: 'payme' })).body.payment
+  assert.equal((await paymeCall('CheckPerformTransaction', { amount: p.amount, account: { payment_id: p.id } }, 'wrong')).error.code, -32504)
+  assert.equal((await paymeCall('CheckPerformTransaction', { amount: 1, account: { payment_id: p.id } })).error.code, -31001)
+  assert.equal((await paymeCall('CheckPerformTransaction', { amount: p.amount, account: { payment_id: '00000000-0000-0000-0000-000000000000' } })).error.code, -31050)
+  assert.equal((await paymeCall('CheckPerformTransaction', { amount: p.amount, account: { payment_id: p.id } })).result.allow, true)
+  const cr = await paymeCall('CreateTransaction', { id: 'pm-1', time: Date.now(), amount: p.amount, account: { payment_id: p.id } })
+  assert.equal(cr.result.state, 1)
+  assert.equal((await paymeCall('CreateTransaction', { id: 'pm-1', time: Date.now(), amount: p.amount, account: { payment_id: p.id } })).result.state, 1)
+  assert.equal((await paymeCall('CreateTransaction', { id: 'pm-2', time: Date.now(), amount: p.amount, account: { payment_id: p.id } })).error.code, -31051)
+  const [x, y] = await Promise.all([paymeCall('PerformTransaction', { id: 'pm-1' }), paymeCall('PerformTransaction', { id: 'pm-1' })])
+  assert.equal(x.result.state, 2); assert.equal(y.result.state, 2)
+  assert.equal((await c.get('/me')).body.balance, 300, 'granted once')
+  assert.equal((await paymeCall('CancelTransaction', { id: 'pm-1', reason: 5 })).error.code, -31007)
+  assert.equal((await paymeCall('CheckTransaction', { id: 'pm-1' })).result.state, 2)
+  assert.equal((await paymeCall('PerformTransaction', { id: 'nope' })).error.code, -31003)
+  const st = await paymeCall('GetStatement', { from: 0, to: Date.now() + 1000 })
+  assert.ok(st.result.transactions.some((t) => t.id === 'pm-1'))
+})
+
+test('payme: cancel before perform, then perform is refused', async () => {
+  const c = await login(9102)
+  const p = (await c.post('/payments', { packageSlug: 'boshlash', provider: 'payme' })).body.payment
+  await paymeCall('CreateTransaction', { id: 'pm-3', time: Date.now(), amount: p.amount, account: { payment_id: p.id } })
+  assert.equal((await paymeCall('CancelTransaction', { id: 'pm-3', reason: 3 })).result.state, -1)
+  assert.equal((await paymeCall('PerformTransaction', { id: 'pm-3' })).error.code, -31008)
+  assert.equal((await c.get('/me')).body.balance, 0)
+})
+
+// ---- Click --------------------------------------------------------------------------------
+const md5 = (s) => createHash('md5').update(s).digest('hex')
+function clickBody(p, action, extra = {}) {
+  const b = { click_trans_id: '77', service_id: '111', click_paydoc_id: '1', merchant_trans_id: p.id, amount: (p.amount / 100).toFixed(2),
+    action: String(action), error: '0', error_note: 'Success', sign_time: '2026-12-03 10:00:00', ...extra }
+  b.sign_string = md5(`${b.click_trans_id}${b.service_id}click-secret${b.merchant_trans_id}${action === 1 ? b.merchant_prepare_id : ''}${b.amount}${action}${b.sign_time}`)
+  return b
+}
+const clickCall = (step, b) => fetch(`${srv.base}/webhooks/click/${step}`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(b) }).then((r) => r.json())
+
+test('click: bad sign, wrong amount, prepare + complete twice grants once', async () => {
+  const c = await login(9201)
+  const p = (await c.post('/payments', { packageSlug: 'boshlash', provider: 'click' })).body.payment
+  assert.equal((await clickCall('prepare', { ...clickBody(p, 0), sign_string: 'x' })).error, -1)
+  assert.equal((await clickCall('prepare', clickBody({ ...p, amount: 100 }, 0))).error, -2)
+  const pr = await clickCall('prepare', clickBody(p, 0))
+  assert.equal(pr.error, 0); assert.equal(pr.merchant_prepare_id, p.id)
+  const done = await clickCall('complete', clickBody(p, 1, { merchant_prepare_id: p.id }))
+  assert.equal(done.error, 0)
+  assert.equal((await clickCall('complete', clickBody(p, 1, { merchant_prepare_id: p.id }))).error, -4)
+  assert.equal((await c.get('/me')).body.balance, 100)
+})
