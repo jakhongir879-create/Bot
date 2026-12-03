@@ -173,7 +173,7 @@ function tick(m) {
   } else if (/xato/i.test(m.title)) {
     m.status = 'failed'; db.credits += m.charged ?? 0; m.refunded = m.charged; m.charged = 0
   } else {
-    m.status = 'done'; m.progress = 100; m.finishedAt = Date.now(); m.expiresAt = Date.now() + 7 * 864e5
+    m.status = 'done'; m.progress = 100; m.finishedAt = Date.now(); m.expiresAt = Date.now() + 7 * 864e5; m.hasOutput = true
     if (m.clips) m.clips = m.clips.map((c) => ({ ...c, ready: c.selected }))
   }
   save()
@@ -212,3 +212,9 @@ export async function listPayments() {
 
 /* demo helper -------------------------------------------------------------- */
 export function _resetFake() { db = { user: null, credits: 0, montages: [], payments: [] }; save() }
+
+/** Demo: a finished montage plays a sample video when the demo build ships one (VITE_DEMO_VIDEO_URL). */
+export async function getDownloadUrl() {
+  await wait(80)
+  return import.meta.env.VITE_DEMO_VIDEO_URL || null
+}
