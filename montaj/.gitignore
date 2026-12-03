@@ -7,3 +7,8 @@ dist-fake/
 .storage/
 .env.*
 !.env.example
+dist-e2e/
+.storage-e2e/
+test-results/
+playwright-report/
+e2e/.tmp/
