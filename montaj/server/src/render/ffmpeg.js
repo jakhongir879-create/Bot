@@ -1,0 +1,159 @@
+// FFmpeg render pipeline (MVP for the styles sof, sarlavha, dars).
+import { spawn } from 'node:child_process'
+import { writeFile } from 'node:fs/promises'
+
+export function run(bin, args, { onLine } = {}) {
+  return new Promise((resolve, reject) => {
+    const p = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] })
+    let out = '', err = ''
+    p.stdout.on('data', (d) => { out += d; if (onLine) for (const l of String(d).split('\n')) onLine(l) })
+    p.stderr.on('data', (d) => { err = (err + d).slice(-4000) })
+    p.on('error', reject)
+    p.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(`${bin} exited ${code}: ${err.slice(-600)}`))))
+  })
+}
+
+export async function probe(file) {
+  const j = JSON.parse(await run('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', file]))
+  const v = j.streams.find((s) => s.codec_type === 'video')
+  return {
+    durationMs: Math.round(Number(j.format.duration) * 1000),
+    width: v?.width ?? 0, height: v?.height ?? 0, rotation: Number(v?.side_data_list?.find((d) => d.rotation !== undefined)?.rotation ?? 0),
+    hasVideo: !!v, hasAudio: j.streams.some((s) => s.codec_type === 'audio'),
+  }
+}
+
+export const SIZE = { '9:16': [1080, 1920], '16:9': [1920, 1080] }
+
+/** Parts (video or voice) -> one normalised source: target size, 30 fps, 48 kHz stereo. */
+export async function normalize(parts, out, aspect) {
+  const [W, H] = SIZE[aspect]
+  const args = ['-y', '-v', 'error']
+  const infos = []
+  for (const p of parts) { infos.push(await probe(p)); args.push('-i', p) }
+  const f = []
+  let idx = parts.length
+  infos.forEach((info, i) => {
+    if (info.hasVideo) f.push(`[${i}:v]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,fps=30,format=yuv420p[v${i}]`)
+    else { args.push('-f', 'lavfi', '-t', String(info.durationMs / 1000), '-i', `color=c=0x0f1114:s=${W}x${H}:r=30`); f.push(`[${idx}:v]format=yuv420p,setsar=1[v${i}]`); idx++ }
+    if (info.hasAudio) f.push(`[${i}:a]aresample=48000,aformat=channel_layouts=stereo[a${i}]`)
+    else { args.push('-f', 'lavfi', '-t', String(info.durationMs / 1000), '-i', 'anullsrc=r=48000:cl=stereo'); f.push(`[${idx}:a]anull[a${i}]`); idx++ }
+  })
+  f.push(`${parts.map((_, i) => `[v${i}][a${i}]`).join('')}concat=n=${parts.length}:v=1:a=1[v][a]`)
+  args.push('-filter_complex', f.join(';'), '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out)
+  await run('ffmpeg', args)
+  return probe(out)
+}
+
+export const extractAudio = (src, out) => run('ffmpeg', ['-y', '-v', 'error', '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'libmp3lame', '-b:a', '64k', out])
+
+/** Kept time ranges from segments, merged, with a little padding so words are not clipped. */
+export function keepRanges(segments, durationMs, padMs = 60) {
+  const r = segments.filter((s) => !s.cut && s.end_ms > s.start_ms)
+    .map((s) => [Math.max(0, s.start_ms - padMs), Math.min(durationMs, s.end_ms + padMs)])
+    .sort((a, b) => a[0] - b[0])
+  const merged = []
+  for (const x of r) {
+    const last = merged.at(-1)
+    if (last && x[0] <= last[1] + 120) last[1] = Math.max(last[1], x[1])
+    else merged.push([...x])
+  }
+  return merged.length ? merged : [[0, durationMs]]
+}
+
+/** Maps a source time to the output time after the cuts (null if it falls in a cut). */
+export function mapTime(ranges, t) {
+  let acc = 0
+  for (const [a, b] of ranges) {
+    if (t < a) return null
+    if (t <= b) return acc + (t - a)
+    acc += b - a
+  }
+  return null
+}
+
+// ---- captions (ASS) --------------------------------------------------------------------
+const assTime = (ms) => {
+  const cs = Math.max(0, Math.round(ms / 10))
+  return `${Math.floor(cs / 360000)}:${String(Math.floor(cs / 6000) % 60).padStart(2, '0')}:${String(Math.floor(cs / 100) % 60).padStart(2, '0')}.${String(cs % 100).padStart(2, '0')}`
+}
+const esc = (s) => s.replace(/[{}\\]/g, '').replace(/\n/g, ' ')
+const HIGHLIGHT = '&H003BD4FF' // warm yellow (ASS is &HAABBGGRR)
+
+export function buildAss({ segments, ranges, aspect, captions = true, hook = null }) {
+  const [W, H] = SIZE[aspect]
+  const lines = [
+    '[Script Info]', 'ScriptType: v4.00+', `PlayResX: ${W}`, `PlayResY: ${H}`, 'WrapStyle: 0', 'ScaledBorderAndShadow: yes', '',
+    '[V4+ Styles]',
+    'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
+    // bottom captions above the platform UI safe zone (380 px)
+    `Style: Cap,Inter,${aspect === '9:16' ? 68 : 54},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,6,0,2,80,80,${aspect === '9:16' ? 420 : 90},1`,
+    `Style: Hook,Inter,${aspect === '9:16' ? 92 : 72},&H00FFFFFF,&H00FFFFFF,&H00141210,&HC8141210,-1,0,0,0,100,100,0,0,3,24,0,8,90,90,${aspect === '9:16' ? 260 : 120},1`,
+    '', '[Events]', 'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
+  ]
+  if (captions) {
+    for (const s of segments) {
+      if (s.cut) continue
+      const words = (s.words?.length ? s.words : [{ w: s.text, s: s.start_ms, e: s.end_ms }])
+        .map((w) => ({ ...w, os: mapTime(ranges, w.s), oe: mapTime(ranges, w.e) })).filter((w) => w.os !== null)
+      // the user may have edited the text: then show the edited text as one caption per segment
+      const edited = s.words?.length && s.words.map((w) => w.w).join(' ') !== s.text
+      if (edited || !words.length) {
+        const a = mapTime(ranges, s.start_ms), b = mapTime(ranges, s.end_ms)
+        if (a !== null) lines.push(`Dialogue: 0,${assTime(a)},${assTime(b ?? a + 2000)},Cap,,0,0,0,,${esc(s.text)}`)
+        continue
+      }
+      for (let i = 0; i < words.length; i += 3) {
+        const chunk = words.slice(i, i + 3)
+        chunk.forEach((w, j) => {
+          const next = j < chunk.length - 1 ? chunk[j + 1] : words[i + 3]
+          // hold the caption until the next word if it follows within 400 ms: no blank flashes between chunks
+          const end = next && next.os - (w.oe ?? w.os) < 400 ? next.os : (w.oe ?? w.os + 300)
+          const txt = chunk.map((x, k) => (k === j ? `{\\c${HIGHLIGHT}}${esc(x.w)}{\\c&H00FFFFFF}` : esc(x.w))).join(' ')
+          lines.push(`Dialogue: 0,${assTime(w.os)},${assTime(Math.max(end, w.os + 80))},Cap,,0,0,0,,${txt}`)
+        })
+      }
+    }
+  }
+  if (hook) lines.push(`Dialogue: 1,${assTime(0)},${assTime(3000)},Hook,,0,0,0,,{\\fad(120,200)}${esc(hook.toUpperCase())}`)
+  return lines.join('\n') + '\n'
+}
+
+/** Cuts + captions + loudness. onProgress(0..100). */
+export async function renderStyle({ src, segments, style, aspect, out, workdir, musicPath, onProgress }) {
+  const info = await probe(src)
+  const ranges = keepRanges(segments, info.durationMs, 60)
+  const total = ranges.reduce((s, [a, b]) => s + (b - a), 0)
+  const captions = style.config?.captions !== false && style.slug !== 'dars'
+  const firstSpoken = segments.find((s) => !s.cut)?.text ?? ''
+  const hook = style.slug === 'sarlavha' ? firstSpoken.split(/\s+/).slice(0, 7).join(' ') : null
+  const assPath = `${workdir}/captions.ass`
+  await writeFile(assPath, buildAss({ segments, ranges, aspect, captions, hook }))
+
+  const f = []
+  ranges.forEach(([a, b], i) => {
+    f.push(`[0:v]trim=start=${a / 1000}:end=${b / 1000},setpts=PTS-STARTPTS[v${i}]`)
+    f.push(`[0:a]atrim=start=${a / 1000}:end=${b / 1000},asetpts=PTS-STARTPTS,afade=t=in:d=0.02,afade=t=out:st=${Math.max(0, (b - a) / 1000 - 0.02)}:d=0.02[a${i}]`)
+  })
+  f.push(`${ranges.map((_, i) => `[v${i}][a${i}]`).join('')}concat=n=${ranges.length}:v=1:a=1[vc][ac]`)
+  f.push(`[vc]ass=${assPath.replace(/:/g, '\\:')}[v]`)
+  const args = ['-y', '-v', 'error', '-i', src]
+  if (musicPath) {
+    args.push('-stream_loop', '-1', '-i', musicPath)
+    f.push(`[ac]loudnorm=I=-14:TP=-1.5:LRA=11[voice]`, `[1:a]volume=${style.config?.music_db ?? -24}dB,atrim=0:${total / 1000}[mus]`, `[voice][mus]amix=inputs=2:duration=first:normalize=0[a]`)
+  } else {
+    f.push(`[ac]loudnorm=I=-14:TP=-1.5:LRA=11[a]`)
+  }
+  args.push('-filter_complex', f.join(';'), '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21',
+    '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-movflags', '+faststart', '-progress', 'pipe:1', '-nostats', out)
+  let last = -1
+  await run('ffmpeg', args, {
+    onLine: (l) => {
+      const m = /^out_time_us=(\d+)/.exec(l)
+      if (!m || !onProgress) return
+      const pct = Math.min(99, Math.floor((Number(m[1]) / 1000 / total) * 100))
+      if (pct >= last + 5) { last = pct; onProgress(pct) }
+    },
+  })
+  return { durationMs: total, ranges }
+}

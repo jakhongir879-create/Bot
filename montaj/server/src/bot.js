@@ -1,0 +1,108 @@
+// Telegram bot: entry point + the core loop in chat for small videos.
+import { Bot, InlineKeyboard, webhookCallback } from 'grammy'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { config } from './config.js'
+import { q, one } from './db.js'
+import * as users from './services/users.js'
+import * as montages from './services/montages.js'
+import { storage } from './storage/index.js'
+import { enqueue } from './queue.js'
+
+const BOT_DOWNLOAD_MAX = 20 * 1024 * 1024 // Bot API getFile limit
+const appUrl = (p = '/app') => `${config.WEB_ORIGIN}${p}`
+const pending = new Map() // telegram user id -> {fileId, mime, size, name} (single instance; fine for the MVP)
+
+export function createBot() {
+  const bot = new Bot(config.TELEGRAM_BOT_TOKEN)
+  const me = async (ctx) => users.upsertTelegram(ctx.from, { refCode: ctx.match?.startsWith?.('ref_') ? ctx.match.slice(4) : undefined })
+
+  bot.command('start', async (ctx) => {
+    await me(ctx)
+    await ctx.reply(
+      'Salom! Men videongizni montaj qilib beraman: pauza va «ee»larni kesaman, o\'zbekcha subtitr va musiqa qo\'yaman.\n\n' +
+      '1) Videoni shu yerga yuboring (20 MB gacha) yoki ilovani oching.\n2) Matnni tekshirib tasdiqlang.\n3) Tayyor videoni oling.',
+      { reply_markup: new InlineKeyboard().webApp('📱 Ilovani ochish', appUrl()) })
+  })
+  bot.command('balans', async (ctx) => {
+    const u = await me(ctx)
+    const p = await users.publicMe(u)
+    await ctx.reply(`Balans: ${p.balance} ⚡`, { reply_markup: new InlineKeyboard().webApp('To\'ldirish', appUrl('/app/balans')) })
+  })
+
+  bot.on(['message:video', 'message:document', 'message:voice'], async (ctx) => {
+    await me(ctx)
+    const v = ctx.message.video ?? ctx.message.document ?? ctx.message.voice
+    const mime = v.mime_type ?? (ctx.message.voice ? 'audio/ogg' : '')
+    if (!/^(video\/(mp4|quicktime)|audio\/ogg)$/.test(mime)) return ctx.reply('Faqat MP4/MOV video yoki ovozli xabar yuboring.')
+    if ((v.file_size ?? 0) > BOT_DOWNLOAD_MAX) {
+      return ctx.reply('Video 20 MB dan katta: Telegram botga bunday faylni bera olmaydi. Ilova orqali yuklang 👇',
+        { reply_markup: new InlineKeyboard().webApp('📤 Ilovada yuklash', appUrl()) })
+    }
+    const voice = !!ctx.message.voice
+    pending.set(ctx.from.id, { fileId: v.file_id, mime, size: v.file_size ?? 1, name: v.file_name ?? (voice ? 'ovozli xabar' : 'video'), voice })
+    const styles = (await q(`select slug, name, credit_cost from styles where is_active ${voice ? 'and supports_voice' : ''} order by sort`)).rows
+    const kb = new InlineKeyboard()
+    styles.forEach((s, i) => { if (i) kb.row(); kb.text(`${s.name} · ${s.credit_cost} ⚡`, `st:${s.slug}`) })
+    await ctx.reply('Qaysi uslubda montaj qilay?', { reply_markup: kb })
+  })
+
+  bot.callbackQuery(/^st:([a-z0-9-]+)$/, async (ctx) => {
+    const p = pending.get(ctx.from.id)
+    if (!p) return ctx.answerCallbackQuery({ text: 'Videoni qayta yuboring', show_alert: true })
+    pending.delete(ctx.from.id)
+    await ctx.answerCallbackQuery()
+    const u = await me(ctx)
+    try {
+      const { id } = await montages.create(u.id, { styleSlug: ctx.match[1], channel: 'telegram', title: p.name,
+        parts: [{ mime: p.mime, size: p.size, media: p.voice ? 'voice' : 'video' }] })
+      const file = await ctx.api.getFile(p.fileId)
+      const r = await fetch(`https://api.telegram.org/file/bot${config.TELEGRAM_BOT_TOKEN}/${file.file_path}`)
+      if (!r.ok) throw new Error(`telegram file ${r.status}`)
+      const dir = await mkdtemp(path.join(tmpdir(), 'tgin-'))
+      try {
+        const f = path.join(dir, 'in')
+        await writeFile(f, Buffer.from(await r.arrayBuffer()))
+        const part = await one('select file_key from montage_parts where montage_id=$1 and ord=0', [id])
+        await storage.upload(part.file_key, f, p.mime)
+      } finally { await rm(dir, { recursive: true, force: true }) }
+      await montages.markUploaded(u.id, id)
+      await ctx.editMessageText('⏳ Qabul qildim. Nutqni matnga aylantiryapman, bir-ikki daqiqa…')
+    } catch (e) {
+      await ctx.editMessageText(`❗️ ${e.status ? e.message : 'Xato yuz berdi, qayta urinib ko\'ring.'}`)
+      if (!e.status) console.error('[bot] create', e)
+    }
+  })
+
+  bot.callbackQuery(/^ap:([0-9a-f-]{36})$/, async (ctx) => {
+    const u = await me(ctx)
+    try {
+      const m = await montages.approve(u.id, ctx.match[1])
+      await ctx.answerCallbackQuery({ text: 'Montaj boshlandi' })
+      if (m.status === 'queued' || m.status === 'rendering') await ctx.editMessageReplyMarkup({ reply_markup: undefined }).catch(() => {})
+      await ctx.reply('🎬 Montaj boshlandi. Tayyor bo\'lganda shu yerga yuboraman.')
+    } catch (e) {
+      if (e.code === 'no_credits') {
+        await ctx.answerCallbackQuery()
+        await ctx.reply('Kredit yetarli emas. To\'ldiring, keyin «Tasdiqlash»ni qayta bosing.', { reply_markup: new InlineKeyboard().webApp('💳 To\'ldirish', appUrl('/app/balans')) })
+      } else { await ctx.answerCallbackQuery({ text: e.message ?? 'Xato', show_alert: true }) }
+    }
+  })
+
+  bot.catch((err) => console.error('[bot]', err.error?.message ?? err.message))
+  return bot
+}
+
+export async function startBot() {
+  if (config.BOT_MODE === 'off') return {}
+  const bot = createBot()
+  await bot.api.setMyCommands([{ command: 'start', description: 'Boshlash' }, { command: 'balans', description: 'Balans' }])
+  if (config.BOT_MODE === 'webhook') {
+    await bot.api.setWebhook(`${config.API_PUBLIC_URL}/webhooks/telegram`, { secret_token: config.TELEGRAM_WEBHOOK_SECRET, drop_pending_updates: false })
+    return { bot, telegramWebhook: webhookCallback(bot, 'express') }
+  }
+  await bot.api.deleteWebhook()
+  bot.start({ drop_pending_updates: true, onStart: (i) => console.log(`[bot] @${i.username} polling`) })
+  return { bot }
+}
