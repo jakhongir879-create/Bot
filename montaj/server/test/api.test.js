@@ -149,3 +149,24 @@ test('trial: one per account, 5 000 so\'m, 45 credits; then it is gone', async (
   assert.equal(again.status, 409); assert.equal(again.body.error, 'trial_used')
   assert.equal((await c.post('/payments', { packageSlug: 'boshlash', provider: 'payme' })).status, 400, 'old packages are off sale')
 })
+
+test('caption script: Cyrillic choice changes the .srt; default follows the interface language; frozen after approval', async () => {
+  const c = await login(8201)
+  await giveCredits(c)
+  const mk = async () => {
+    const m = await c.post('/montages', { styleId: 'sof', parts: [{ mime: 'video/mp4', size: 5 }] })
+    await pool.query(`update montages set status='awaiting_approval', transcript=$2 where id=$1`,
+      [m.body.id, JSON.stringify([{ time: '0:00', start_ms: 0, end_ms: 2000, text: "O'zbekcha subtitr: shahar, g'alaba, ertalab" }])])
+    return m.body.id
+  }
+  const id = await mk()
+  assert.equal((await c.get(`/montages/${id}`)).body.script, 'latin')
+  assert.equal((await c.patch(`/montages/${id}/options`, { script: 'cyrillic' })).body.script, 'cyrillic')
+  assert.match((await c.get(`/montages/${id}/srt`)).body, /Ўзбекча субтитр: шаҳар, ғалаба, эрталаб/)
+  assert.equal((await c.patch(`/montages/${id}/options`, { script: 'arabic' })).status, 400)
+  await c.post(`/montages/${id}/approve`)
+  assert.equal((await c.patch(`/montages/${id}/options`, { script: 'latin' })).status, 409)
+  await c.patch('/me', { language: 'uz_cyrl' })
+  const id2 = await mk()
+  assert.equal((await c.get(`/montages/${id2}`)).body.script, 'cyrillic')
+})

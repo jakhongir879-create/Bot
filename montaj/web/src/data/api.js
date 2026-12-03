@@ -8,7 +8,7 @@ export const isFake = impl === fake
 export const {
   ApiError, loginWithTelegram, logout, getMe, updateMe, deleteMe, listTypes, listStyles, listPackages,
   createMontage, uploadMontageFile, getMontage, listMontages, saveTranscript, approveMontage, cancelMontage,
-  requestFix, createPayment, completeTestPayment, listPayments,
+  requestFix, setMontageOptions, createPayment, completeTestPayment, listPayments,
 } = impl
 export const getDownloadUrl = impl.getDownloadUrl ?? (async () => null)
 export const downloadSrt = impl.downloadSrt ?? null

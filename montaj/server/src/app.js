@@ -146,6 +146,10 @@ export function createApp({ telegramWebhook } = {}) {
       text: z.string().max(2000), cut: z.string().max(60).optional().nullable(), words: z.array(z.any()).max(2000).optional() })).max(2000) }), req)
     res.json(montages.toPublic(await montages.saveTranscript(req.user.id, id(req), transcript)))
   }))
+  app.patch('/montages/:id/options', requireUser, ah(async (req, res) => {
+    const o = body(z.object({ script: z.enum(['latin', 'cyrillic']) }), req)
+    res.json(montages.toPublic(await montages.setOptions(req.user.id, id(req), o)))
+  }))
   app.post('/montages/:id/approve', requireUser, ah(async (req, res) => res.json(montages.toPublic(await montages.approve(req.user.id, id(req))))))
   app.post('/montages/:id/cancel', requireUser, ah(async (req, res) => { await montages.cancel(req.user.id, id(req)); res.sendStatus(204) }))
   app.post('/montages/:id/fix', requireUser, ah(async (req, res) => {
@@ -161,7 +165,7 @@ export function createApp({ telegramWebhook } = {}) {
     if (!m.transcript) throw notFound('Matn hali yo\'q')
     res.set('content-type', 'application/x-subrip; charset=utf-8')
     res.attachment(`${(m.title || 'montaj').replace(/[^\p{L}\p{N} _-]/gu, '')}.srt`)
-    res.send(toSrt(m.transcript))
+    res.send(toSrt(m.transcript, m.edit_plan?.script ?? 'latin'))
   }))
 
   // ---- billing ------------------------------------------------------------------------------

@@ -80,13 +80,13 @@ export async function renderJob({ montageId }) {
     const stage = (p) => (p < 35 ? 'Pauzalar kesilmoqda' : p < 75 ? 'Subtitr qo\'yilmoqda' : 'Ovoz va musiqa')
     const { durationMs } = await renderStyle({
       src, out, workdir: dir, aspect: m.aspect, segments: m.transcript ?? [],
-      style: { slug: m.style_slug, config: m.style_config }, musicPath: process.env.MUSIC_FILE || null,
+      style: { slug: m.style_slug, config: m.style_config }, musicPath: process.env.MUSIC_FILE || null, script: m.edit_plan?.script ?? 'latin',
       onProgress: (p) => setPlan(montageId, { progress: p, stage: stage(p) }).catch(() => {}),
     })
     const outKey = `u/${m.user_id}/m/${montageId}/montaj.mp4`
     const srtKey = `u/${m.user_id}/m/${montageId}/subtitr.srt`
     await storage.upload(outKey, out, 'video/mp4')
-    await storage.putText(srtKey, toSrt(m.transcript ?? []), 'application/x-subrip')
+    await storage.putText(srtKey, toSrt(m.transcript ?? [], m.edit_plan?.script ?? 'latin'), 'application/x-subrip')
     const size = (await stat(out)).size
     await q(`update montages set status='done', output_key=$2, srt_key=$3, finished_at=now(), expires_at=now() + interval '7 days',
                edit_plan = coalesce(edit_plan,'{}'::jsonb) || $4 where id=$1`,

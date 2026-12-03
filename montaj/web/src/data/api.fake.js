@@ -100,6 +100,14 @@ export async function saveTranscript(id, transcript) {
   return structuredClone(m)
 }
 
+export async function setMontageOptions(id, { script }) {
+  await wait(100)
+  const m = find(id)
+  if (m.status !== 'awaiting_approval') throw new ApiError('state', 'Sozlamani endi o\'zgartirib bo\'lmaydi')
+  m.script = script; save()
+  return structuredClone(m)
+}
+
 export async function approveMontage(id) {
   await wait(300)
   const m = find(id)

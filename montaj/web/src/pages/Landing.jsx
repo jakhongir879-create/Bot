@@ -15,7 +15,7 @@ const STEPS = [
 const FEATURES = [
   { icon: Receipt, title: 'Obunasiz, narx oldindan', text: 'Har montajdan oldin narx va balans ko\'rinadi. Kartangizdan o\'zi hech narsa yechilmaydi.' },
   { icon: RotateCcw, title: 'Chiqmasa, kredit qaytadi', text: 'Montaj bizning aybimiz bilan chiqmasa, kreditlar avtomatik hisobingizga qaytadi.' },
-  { icon: Captions, title: 'O\'zbekcha subtitr, so\'zma-so\'z', text: 'Gapirayotgan so\'z ekranda ajralib turadi. Matnni montajdan oldin o\'zingiz tasdiqlaysiz.' },
+  { icon: Captions, title: 'O\'zbekcha subtitr: lotin yoki kirill', text: 'Gapirayotgan so\'z ekranda ajralib turadi. Yozuvni o\'zingiz tanlaysiz, matnni montajdan oldin tasdiqlaysiz.' },
   { icon: Scissors, title: 'Pauza va takrorlar kesiladi', text: '«ee», «mm» va qayta aytilgan so\'zlar olib tashlanadi. Xohlasangiz, kesilgan bo\'lakni qaytarasiz.' },
   { icon: MessageCircle, title: 'Hammasi Telegram ichida', text: 'Ilova o\'rnatish shart emas: videoni botga yuboring, tayyorini o\'sha chatda oling.' },
   { icon: CalendarClock, title: 'Kreditlar 90 kun turadi', text: 'Bir oyda ishlatib ulgurmasangiz ham kuyib ketmaydi.' },

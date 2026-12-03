@@ -1,6 +1,7 @@
 // FFmpeg render pipeline (MVP for the styles sof, sarlavha, dars).
 import { spawn } from 'node:child_process'
 import { writeFile } from 'node:fs/promises'
+import { forScript } from '../services/translit.js'
 
 export function run(bin, args, { onLine } = {}) {
   return new Promise((resolve, reject) => {
@@ -80,7 +81,8 @@ const assTime = (ms) => {
 const esc = (s) => s.replace(/[{}\\]/g, '').replace(/\n/g, ' ')
 const HIGHLIGHT = '&H003BD4FF' // warm yellow (ASS is &HAABBGGRR)
 
-export function buildAss({ segments, ranges, aspect, captions = true, hook = null }) {
+export function buildAss({ segments, ranges, aspect, captions = true, hook = null, script = 'latin' }) {
+  const tx = (t) => esc(forScript(t, script))
   const [W, H] = SIZE[aspect]
   const lines = [
     '[Script Info]', 'ScriptType: v4.00+', `PlayResX: ${W}`, `PlayResY: ${H}`, 'WrapStyle: 0', 'ScaledBorderAndShadow: yes', '',
@@ -100,7 +102,7 @@ export function buildAss({ segments, ranges, aspect, captions = true, hook = nul
       const edited = s.words?.length && s.words.map((w) => w.w).join(' ') !== s.text
       if (edited || !words.length) {
         const a = mapTime(ranges, s.start_ms), b = mapTime(ranges, s.end_ms)
-        if (a !== null) lines.push(`Dialogue: 0,${assTime(a)},${assTime(b ?? a + 2000)},Cap,,0,0,0,,${esc(s.text)}`)
+        if (a !== null) lines.push(`Dialogue: 0,${assTime(a)},${assTime(b ?? a + 2000)},Cap,,0,0,0,,${tx(s.text)}`)
         continue
       }
       for (let i = 0; i < words.length; i += 3) {
@@ -109,18 +111,18 @@ export function buildAss({ segments, ranges, aspect, captions = true, hook = nul
           const next = j < chunk.length - 1 ? chunk[j + 1] : words[i + 3]
           // hold the caption until the next word if it follows within 400 ms: no blank flashes between chunks
           const end = next && next.os - (w.oe ?? w.os) < 400 ? next.os : (w.oe ?? w.os + 300)
-          const txt = chunk.map((x, k) => (k === j ? `{\\c${HIGHLIGHT}}${esc(x.w)}{\\c&H00FFFFFF}` : esc(x.w))).join(' ')
+          const txt = chunk.map((x, k) => (k === j ? `{\\c${HIGHLIGHT}}${tx(x.w)}{\\c&H00FFFFFF}` : tx(x.w))).join(' ')
           lines.push(`Dialogue: 0,${assTime(w.os)},${assTime(Math.max(end, w.os + 80))},Cap,,0,0,0,,${txt}`)
         })
       }
     }
   }
-  if (hook) lines.push(`Dialogue: 1,${assTime(0)},${assTime(3000)},Hook,,0,0,0,,{\\fad(120,200)}${esc(hook.toUpperCase())}`)
+  if (hook) lines.push(`Dialogue: 1,${assTime(0)},${assTime(3000)},Hook,,0,0,0,,{\\fad(120,200)}${tx(hook).toUpperCase()}`)
   return lines.join('\n') + '\n'
 }
 
 /** Cuts + captions + loudness. onProgress(0..100). */
-export async function renderStyle({ src, segments, style, aspect, out, workdir, musicPath, onProgress }) {
+export async function renderStyle({ src, segments, style, aspect, out, workdir, musicPath, onProgress, script = 'latin' }) {
   const info = await probe(src)
   const ranges = keepRanges(segments, info.durationMs, 60)
   const total = ranges.reduce((s, [a, b]) => s + (b - a), 0)
@@ -128,7 +130,7 @@ export async function renderStyle({ src, segments, style, aspect, out, workdir, 
   const firstSpoken = segments.find((s) => !s.cut)?.text ?? ''
   const hook = style.slug === 'sarlavha' ? firstSpoken.split(/\s+/).slice(0, 7).join(' ') : null
   const assPath = `${workdir}/captions.ass`
-  await writeFile(assPath, buildAss({ segments, ranges, aspect, captions, hook }))
+  await writeFile(assPath, buildAss({ segments, ranges, aspect, captions, hook, script }))
 
   const f = []
   ranges.forEach(([a, b], i) => {

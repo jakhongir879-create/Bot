@@ -68,6 +68,20 @@ test.describe('F02 reels with a package', () => {
     expect(srt).toContain(text)
   })
 
+  test('F02-E16 Cyrillic captions: preview on S06, .srt in Cyrillic', async ({ page, signIn, a11y }) => {
+    await signIn({ credits: 100 })
+    const id = await uploadAndWaitForText(page)
+    await page.getByRole('radio', { name: 'Кирилл' }).click()
+    await expect(page.getByText('Videoda shunday chiqadi:')).toBeVisible()
+    await expect(page.getByText(/«Кўпчилик/)).toBeVisible()
+    await a11y('S06 cyrillic')
+    await page.reload() // the choice is saved on the server
+    await expect(page.getByRole('radio', { name: 'Кирилл' })).toBeChecked()
+    await page.getByRole('button', { name: 'Tasdiqlash va montaj qilish' }).click()
+    await expect(page.getByRole('heading', { name: 'Video tayyor' })).toBeVisible({ timeout: 90_000 })
+    expect(await (await page.request.get(`${API}/montages/${id}/srt`)).text()).toMatch(/Кўпчилик реклам/)
+  })
+
   test('F02-N1 not enough credits: message, link to top up, text kept', async ({ page, signIn }) => {
     await signIn({ credits: 0 })
     await uploadAndWaitForText(page)

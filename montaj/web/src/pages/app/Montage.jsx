@@ -7,6 +7,8 @@ import * as api from '../../data/api.js'
 import { qk, useMontage, useMe } from '../../data/queries.js'
 import { TranscriptEditor, ProgressCard, Button, EmptyState, Toast } from '../../ui/index.jsx'
 import { PageHeader } from '../../layout/PageHeader.jsx'
+import * as RadioGroup from '@radix-ui/react-radio-group'
+import { forScript } from '../../lib/translit.js'
 
 const toSec = (t) => t.split(':').reduce((a, b) => a * 60 + Number(b), 0)
 const srtTime = (s) => {
@@ -58,6 +60,26 @@ export default function Montage() {
       <div className="mx-auto max-w-2xl">
         <PageHeader title="Matnni tekshiring" sub="Subtitr va ekrandagi yozuvlar shu matndan olinadi. Xato so'zni tuzating, kesilgan bo'lakni kerak bo'lsa qaytaring." />
         {msg && <div className="mb-3"><Toast kind={msg.kind}>{msg.text}{msg.code === 'no_credits' && <> · <Link className="underline" to="/app/balans">To'ldirish</Link></>}</Toast></div>}
+        {!loading && (
+          <fieldset className="mb-4 rounded-lg bg-surface p-4">
+            <legend className="sr-only">Subtitr yozuvi</legend>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="text-sm font-semibold" aria-hidden>Subtitr yozuvi</span>
+              <RadioGroup.Root aria-label="Subtitr yozuvi" value={m.script ?? 'latin'} className="inline-flex rounded-pill bg-surface-2 p-0.5"
+                onValueChange={(script) => {
+                  qc.setQueryData(qk.montage(id), { ...m, script })
+                  api.setMontageOptions(id, { script }).catch((e) => setMsg({ kind: 'error', text: e.message }))
+                }}>
+                {[['latin', 'Lotin'], ['cyrillic', 'Кирилл']].map(([v, l]) => (
+                  <RadioGroup.Item key={v} value={v} className="rounded-pill px-3 py-1 text-sm font-semibold text-text-muted data-[state=checked]:bg-bg data-[state=checked]:text-text data-[state=checked]:shadow-card">{l}</RadioGroup.Item>
+                ))}
+              </RadioGroup.Root>
+            </div>
+            {m.script === 'cyrillic' && (m.transcript ?? []).find((s) => !s.cut) && (
+              <p className="mt-2 text-sm text-text-muted">Videoda shunday chiqadi: <span lang="uz-Cyrl" className="font-semibold text-text">«{forScript((m.transcript ?? []).find((s) => !s.cut).text, 'cyrillic')}»</span>. Matnni lotinda tahrirlayvering.</p>
+            )}
+          </fieldset>
+        )}
         <TranscriptEditor
           loading={loading}
           stickyFooter

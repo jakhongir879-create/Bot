@@ -95,6 +95,7 @@ export async function uploadMontageFile(id, file, onProgress) {
 export const getMontage = async (id) => norm(await call('GET', `/montages/${encodeURIComponent(id)}`))
 export const listMontages = async () => (await call('GET', '/montages')).map(norm)
 export const saveTranscript = async (id, transcript) => norm(await call('PATCH', `/montages/${id}/transcript`, { transcript }))
+export const setMontageOptions = async (id, options) => norm(await call('PATCH', `/montages/${id}/options`, options))
 export const approveMontage = async (id) => norm(await call('POST', `/montages/${id}/approve`))
 export const cancelMontage = (id) => call('POST', `/montages/${id}/cancel`)
 export const requestFix = async (id) => norm(await call('POST', `/montages/${id}/fix`, {}))

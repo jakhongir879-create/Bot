@@ -16,7 +16,7 @@ export function toPublic(m) {
     type: m.type_code, cost: m.credit_cost ?? m.style_cost, charged: m.credits_charged, transcript: m.transcript,
     progress: m.progress ?? null, stage: m.stage ?? null, error: m.status === 'failed' ? 'Montaj chiqmadi, kredit qaytarildi' : null,
     fixOf: m.fix_of, createdAt: m.created_at, approvedAt: m.approved_at,
-    finishedAt: m.finished_at, expiresAt: m.expires_at, hasOutput: !!m.output_key, hasSrt: !!m.srt_key,
+    finishedAt: m.finished_at, expiresAt: m.expires_at, hasOutput: !!m.output_key, hasSrt: !!m.srt_key, script: m.edit_plan?.script ?? 'latin',
   }
 }
 
@@ -51,8 +51,10 @@ export async function create(userId, { styleSlug, parts, channel = 'web', title 
     if (lim.active >= LIMITS.active) throw conflict('limit_active', `Bir vaqtda ${LIMITS.active} tagacha montaj. Birortasi tugashini kuting.`)
     if (lim.day >= LIMITS.perDay) throw conflict('limit_day', `Bir kunda ${LIMITS.perDay} tagacha video. Ertaga davom eting.`)
     const id = randomUUID()
+    const lang = (await c.query('select language from users where id=$1', [userId])).rows[0]?.language
     await c.query(`insert into montages (id, user_id, style_id, source_channel, status, edit_plan) values ($1,$2,$3,$4,'uploading',$5)`,
-      [id, userId, style.id, channel, { title: (title ?? parts[0]?.name ?? 'video').replace(/\.[^.]+$/, '').slice(0, 80) }])
+      [id, userId, style.id, channel, { title: (title ?? parts[0]?.name ?? 'video').replace(/\.[^.]+$/, '').slice(0, 80),
+        script: lang === 'uz_cyrl' ? 'cyrillic' : 'latin' }])
     const uploads = []
     for (const [i, p] of parts.entries()) {
       const key = `u/${userId}/m/${id}/part-${i}.${EXT[p.mime]}`
@@ -75,6 +77,14 @@ export async function markUploaded(userId, id) {
   }
   const r = await one(`update montages set status='transcribing' where id=$1 and status='uploading' returning id`, [id])
   if (r) await enqueue('transcribe', { montageId: id }, { singletonKey: `tr-${id}` })
+  return getOwned(userId, id)
+}
+
+/** Caption options chosen on S06 (before approval only). */
+export async function setOptions(userId, id, { script }) {
+  const r = await one(`update montages set edit_plan = coalesce(edit_plan,'{}'::jsonb) || $3 where id=$1 and user_id=$2 and status='awaiting_approval' returning id`,
+    [id, userId, { script }])
+  if (!r) throw conflict('state', 'Sozlamani endi o\'zgartirib bo\'lmaydi')
   return getOwned(userId, id)
 }
 
@@ -127,11 +137,11 @@ export async function requestFix(userId, id) {
     const open = await c.query(`select id from montages where fix_of=$1 and status='awaiting_approval' limit 1`, [id])
     if (open.rows[0]) return open.rows[0].id // one open re-edit at a time: reuse it
     const newId = randomUUID()
-    const { source_key, title } = m.edit_plan ?? {}
+    const { source_key, title, script } = m.edit_plan ?? {}
     await c.query(`insert into montages (id, user_id, style_id, source_channel, status, transcript, duration_ms, edit_plan, credit_cost, fix_of)
                    values ($1,$2,$3,$4,'awaiting_approval',$5,$6,$7,$8,$9)`,
       [newId, userId, m.style_id, m.source_channel, JSON.stringify(m.transcript), m.duration_ms,
-       { source_key, title: `${(title ?? 'video').replace(/ \(qayta\)$/, '')} (qayta)` }, await fixPrice(c, id), id])
+       { source_key, script, title: `${(title ?? 'video').replace(/ \(qayta\)$/, '')} (qayta)` }, await fixPrice(c, id), id])
     await c.query(`insert into montage_parts (montage_id, ord, role, media, file_key, mime, size_bytes, duration_ms)
                    select $2, ord, role, media, file_key, mime, size_bytes, duration_ms from montage_parts where montage_id=$1`, [id, newId])
     return newId
