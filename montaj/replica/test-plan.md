@@ -25,7 +25,7 @@ Every e2e spec fails on: a console error, any 5xx response, and serious/critical
 | F02-E10 | session expired / signed out mid-flow | sent to sign-in, then back to the page | auto |
 | F02-E11 | second user opens the first user's montage URL | "not found", no data | auto + server |
 | F02-E12 | 4th montage while 3 are active | clear limit message | auto + server |
-| F02-E13 | keyboard only, whole flow | every step reachable, focus visible | auto |
+| F02-E13 | keyboard only, whole flow | every step reachable, focus visible, focus moves to the new page | auto (desktop) |
 | F02-E14 | mobile 390 px and desktop 1440 px | no horizontal scroll | auto |
 | F02-E15 | two tabs approve the same montage | charged once | server |
 | F02-N1 | not enough credits at approval | message + link to top up; text kept | auto |
@@ -65,3 +65,10 @@ n/a: not built yet.
 2. Mini App from the bot's menu button opens signed in.
 3. Payme sandbox: run all their checks. Click: test payment.
 4. Real STT: 20 Uzbek clips (dialects, Russian words, noise) and write down how many words were wrong.
+
+## Last run (2026-12-03)
+
+- e2e: **37 run, 37 passed** (19 specs × mobile Pixel 7 + desktop 1440, 1 desktop-only skipped on mobile): `cd montaj/e2e && npm test` (needs local Postgres on :54329)
+- server: **22 passed** (`cd montaj/server && npm test`)
+- axe (WCAG 2.1 A/AA, serious + critical): 0 on S01–S06, S08, S15, S16, S18
+- manual cases (bot in a real chat, Payme/Click sandboxes, Login Widget, real STT): **not run**: need the owner's keys
