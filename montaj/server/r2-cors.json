@@ -1,0 +1,9 @@
+[
+  {
+    "AllowedOrigins": ["https://sozla.uz", "https://www.sozla.uz"],
+    "AllowedMethods": ["PUT", "GET", "HEAD"],
+    "AllowedHeaders": ["content-type"],
+    "ExposeHeaders": ["etag"],
+    "MaxAgeSeconds": 3600
+  }
+]

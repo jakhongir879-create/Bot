@@ -1,0 +1,61 @@
+# Render Blueprint for Sozla (Render -> New -> Blueprint -> this repo). Secrets are entered in the Render dashboard, never here.
+# Web app: deploy montaj/web to Vercel or Cloudflare Pages instead (static); see replica/deploy.md.
+services:
+  - type: web
+    name: sozla-api
+    runtime: docker
+    rootDir: montaj/server
+    dockerfilePath: ./Dockerfile
+    region: frankfurt          # closest Render region to Uzbekistan
+    plan: starter              # not free: webhooks must never sleep
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: PORT, value: "8080" }
+      - { key: RUN_JOBS, value: "false" }   # the worker service runs the jobs
+      - { key: BOT_MODE, value: webhook }
+      - { key: STORAGE_DRIVER, value: r2 }
+      - { key: STT_DRIVER, value: elevenlabs }
+      - { key: PAYMENT_TEST_MODE, value: "true" }  # flip to "false" only after the Payme/Click sandbox suites pass
+      - { key: WEB_ORIGIN, sync: false }
+      - { key: API_PUBLIC_URL, sync: false }
+      - { key: DATABASE_URL, sync: false }
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: TELEGRAM_BOT_TOKEN, sync: false }
+      - { key: TELEGRAM_BOT_USERNAME, sync: false }
+      - { key: TELEGRAM_WEBHOOK_SECRET, generateValue: true }
+      - { key: ADMIN_TELEGRAM_IDS, sync: false }
+      - { key: R2_ACCOUNT_ID, sync: false }
+      - { key: R2_ACCESS_KEY_ID, sync: false }
+      - { key: R2_SECRET_ACCESS_KEY, sync: false }
+      - { key: R2_BUCKET, sync: false }
+      - { key: ELEVENLABS_API_KEY, sync: false }
+      - { key: PAYME_MERCHANT_ID, sync: false }
+      - { key: PAYME_KEY, sync: false }
+      - { key: CLICK_SERVICE_ID, sync: false }
+      - { key: CLICK_MERCHANT_ID, sync: false }
+      - { key: CLICK_SECRET_KEY, sync: false }
+  - type: worker
+    name: sozla-worker
+    runtime: docker
+    rootDir: montaj/server
+    dockerfilePath: ./Dockerfile
+    dockerCommand: npm run worker
+    region: frankfurt
+    plan: standard             # rendering needs CPU; move to a VPS when volume grows (deploy.md)
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: STORAGE_DRIVER, value: r2 }
+      - { key: STT_DRIVER, value: elevenlabs }
+      - { key: RENDER_CONCURRENCY, value: "1" }
+      - { key: WEB_ORIGIN, sync: false }
+      - { key: API_PUBLIC_URL, sync: false }
+      - { key: DATABASE_URL, sync: false }
+      - { key: JWT_SECRET, sync: false }      # copy the API's value: local file URLs are not used in production, but config requires it
+      - { key: TELEGRAM_BOT_TOKEN, sync: false }
+      - { key: R2_ACCOUNT_ID, sync: false }
+      - { key: R2_ACCESS_KEY_ID, sync: false }
+      - { key: R2_SECRET_ACCESS_KEY, sync: false }
+      - { key: R2_BUCKET, sync: false }
+      - { key: ELEVENLABS_API_KEY, sync: false }
