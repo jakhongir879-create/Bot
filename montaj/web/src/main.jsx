@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { createBrowserRouter, RouterProvider } from 'react-router'
+import { createBrowserRouter, createHashRouter, createMemoryRouter, RouterProvider } from 'react-router'
 import { I18nProvider } from './i18n/index.jsx'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import './styles/app.css'
@@ -22,7 +22,9 @@ import Profile from './pages/app/Profile.jsx'
 const tg = window.Telegram?.WebApp
 if (tg?.colorScheme) document.documentElement.dataset.theme = tg.colorScheme
 
-const router = createBrowserRouter([
+// VITE_ROUTER=hash|memory: static demo hosting with no server-side rewrites (memory: sandboxed previews)
+const makeRouter = { hash: createHashRouter, memory: createMemoryRouter }[import.meta.env.VITE_ROUTER] ?? createBrowserRouter
+const router = makeRouter([
   { path: '/', element: <Landing /> },                                  // S01
   { path: '/kirish', element: <SignIn /> },                             // S02
   ...(import.meta.env.DEV ? [{ path: '/design', element: <DesignPage /> }] : []),

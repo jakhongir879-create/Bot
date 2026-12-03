@@ -1,5 +1,5 @@
 // S01 Landing. Copy: replica/launch/landing.md. Every claim here is something the product does today.
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { Upload, FileCheck2, Send, Scissors, Captions, Receipt, RotateCcw, MessageCircle, CalendarClock, Sparkles } from 'lucide-react'
 import { Logo } from '../layout/Logo.jsx'
 import { BRAND } from '../brand.js'
@@ -23,6 +23,7 @@ const FEATURES = [
 ]
 
 export default function Landing() {
+  const navigate = useNavigate()
   const { data: pkgs } = usePackages()
   const t = useT()
   return (
@@ -52,7 +53,7 @@ export default function Landing() {
             </div>
           </div>
           <figure className="mx-auto w-full max-w-sm">
-            <img src="/product-s06.png" width="390" height="760" alt={t("Sozla ilovasi: o'zbekcha matnni tekshirish ekrani, kesiladigan pauzalar va «Tasdiqlash va montaj qilish» tugmasi")}
+            <img src={`${import.meta.env.BASE_URL}product-s06.png`} width="390" height="760" alt={t("Sozla ilovasi: o'zbekcha matnni tekshirish ekrani, kesiladigan pauzalar va «Tasdiqlash va montaj qilish» tugmasi")}
               className="w-full rounded-lg border border-border shadow-pop" />
             <figcaption className="mt-2 text-center text-xs text-text-muted">{t("Haqiqiy ekran: montajdan oldin matnni o'zingiz tekshirasiz.")}</figcaption>
           </figure>
@@ -117,7 +118,7 @@ export default function Landing() {
           <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {pkgs?.map((p) => <PricingCard key={p.slug} name={p.name} who={p.who} credits={p.credits} price={formatSom(p.price)} validDays={p.validDays ?? 90}
               perReels={formatSom(Math.round(p.price / (p.credits / REELS_COST)))} perks={p.perks} badge={p.badge} highlighted={p.highlighted}
-              cta="Tanlash" onBuy={() => { location.href = '/kirish?next=/app/balans' }} />)}
+              cta="Tanlash" onBuy={() => navigate('/kirish?next=/app/balans')} />)}
           </div>
         </section>
 
