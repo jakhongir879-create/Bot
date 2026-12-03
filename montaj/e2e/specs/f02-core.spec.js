@@ -82,6 +82,20 @@ test.describe('F02 reels with a package', () => {
     expect(await (await page.request.get(`${API}/montages/${id}/srt`)).text()).toMatch(/Кўпчилик реклам/)
   })
 
+  test('F02-E17 restoring a cut piece is saved and reaches the captions', async ({ page, signIn }) => {
+    await signIn({ credits: 100 })
+    const id = await uploadAndWaitForText(page)
+    const before = await page.getByRole('textbox').count()
+    await page.getByRole('button', { name: 'Qaytarish' }).first().click()
+    await expect(page.getByRole('textbox')).toHaveCount(before + 1)
+    await page.waitForTimeout(1500) // autosave
+    await page.reload()
+    await expect(page.getByRole('textbox')).toHaveCount(before + 1)
+    await page.getByRole('button', { name: 'Tasdiqlash va montaj qilish' }).click()
+    await expect(page.getByRole('heading', { name: 'Video tayyor' })).toBeVisible({ timeout: 90_000 })
+    expect(await (await page.request.get(`${API}/montages/${id}/srt`)).text()).toMatch(/\bee\b/)
+  })
+
   test('F02-N1 not enough credits: message, link to top up, text kept', async ({ page, signIn }) => {
     await signIn({ credits: 0 })
     await uploadAndWaitForText(page)

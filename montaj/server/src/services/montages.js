@@ -108,7 +108,7 @@ export async function approve(userId, id) {
     }
     await credits.charge(c, userId, m.credit_cost, { montageId: id })
     const text = (m.transcript ?? []).filter((s) => !s.cut).map((s) => s.text).join(' ')
-    await c.query(`update montages set status='queued', credit_cost=$2, credits_charged=$2, approved_text=$3, approved_at=now(), priority=$4
+    await c.query(`update montages set status='queued', credit_cost=$2, credits_charged=$2, approved_text=$3, approved_at=now(), priority=$4, attempts=0
                    where id=$1`, [id, m.credit_cost, text, priority])
     return { queued: true, priority }
   })

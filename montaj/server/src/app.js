@@ -68,7 +68,9 @@ export function createApp({ telegramWebhook } = {}) {
     }))
   }
 
-  app.use(express.json({ limit: '256kb' }))
+  // transcripts of long lessons carry word timestamps: allow more for that one route
+  const jsonSmall = express.json({ limit: '256kb' }), jsonTranscript = express.json({ limit: '3mb' })
+  app.use((req, res, next) => (req.method === 'PATCH' && req.path.endsWith('/transcript') ? jsonTranscript : jsonSmall)(req, res, next))
   app.use(cookieParser())
   app.use(loadUser)
 
@@ -123,7 +125,11 @@ export function createApp({ telegramWebhook } = {}) {
   app.get('/packages', ah(async (_req, res) => res.json(await pay.listPackages())))
 
   // ---- montages -----------------------------------------------------------------------
-  const id = (req) => String(req.params.id)
+  const id = (req) => {
+    const v = String(req.params.id)
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)) throw notFound('Topilmadi')
+    return v
+  }
   app.post('/montages', requireUser, ah(async (req, res) => {
     const b = body(z.object({
       styleId: z.string().max(40), title: z.string().max(120).optional(), channel: z.enum(['web', 'telegram', 'ios', 'android', 'desktop']).default('web'),
@@ -144,7 +150,7 @@ export function createApp({ telegramWebhook } = {}) {
   app.patch('/montages/:id/transcript', requireUser, ah(async (req, res) => {
     const { transcript } = body(z.object({ transcript: z.array(z.object({
       time: z.string().max(12), start_ms: z.number().int().nonnegative(), end_ms: z.number().int().nonnegative(),
-      text: z.string().max(2000), cut: z.string().max(60).optional().nullable(), words: z.array(z.any()).max(2000).optional() })).max(2000) }), req)
+      text: z.string().max(2000), cut: z.union([z.string().max(60), z.literal(false)]).nullable().optional() /* false = restored by the user */, words: z.array(z.any()).max(2000).optional() })).max(2000) }), req)
     res.json(montages.toPublic(await montages.saveTranscript(req.user.id, id(req), transcript)))
   }))
   app.patch('/montages/:id/options', requireUser, ah(async (req, res) => {

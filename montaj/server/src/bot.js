@@ -54,9 +54,10 @@ export function createBot() {
     pending.delete(ctx.from.id)
     await ctx.answerCallbackQuery()
     const u = await me(ctx)
+    let id
     try {
-      const { id } = await montages.create(u.id, { styleSlug: ctx.match[1], channel: 'telegram', title: p.name,
-        parts: [{ mime: p.mime, size: p.size, media: p.voice ? 'voice' : 'video' }] })
+      ;({ id } = await montages.create(u.id, { styleSlug: ctx.match[1], channel: 'telegram', title: p.name,
+        parts: [{ mime: p.mime, size: p.size, media: p.voice ? 'voice' : 'video' }] }))
       const file = await ctx.api.getFile(p.fileId)
       const r = await fetch(`https://api.telegram.org/file/bot${config.TELEGRAM_BOT_TOKEN}/${file.file_path}`)
       if (!r.ok) throw new Error(`telegram file ${r.status}`)
@@ -70,6 +71,7 @@ export function createBot() {
       await montages.markUploaded(u.id, id)
       await ctx.editMessageText('⏳ Qabul qildim. Nutqni matnga aylantiryapman, bir-ikki daqiqa…')
     } catch (e) {
+      if (id) await montages.cancel(u.id, id).catch(() => {}) // do not leave a draft that blocks the 3-active limit
       await ctx.editMessageText(`❗️ ${e.status ? e.message : 'Xato yuz berdi, qayta urinib ko\'ring.'}`)
       if (!e.status) console.error('[bot] create', e)
     }

@@ -23,7 +23,7 @@ const withDir = async (fn) => {
 }
 const loadMontage = (id) => one(`select m.*, s.slug as style_slug, s.config as style_config, s.type_code, s.credit_cost as style_cost,
                                        t.aspect from montages m join styles s on s.id=m.style_id join montage_types t on t.code=s.type_code where m.id=$1`, [id])
-const setPlan = (id, patch) => q(`update montages set edit_plan = coalesce(edit_plan,'{}'::jsonb) || $2 where id=$1`, [id, patch])
+const setPlan = (id, patch) => q(`update montages set edit_plan = coalesce(edit_plan,'{}'::jsonb) || $2 where id=$1 and status='rendering'`, [id, patch])
 
 /** Retries once, then gives up: transcribe failures cost nothing; render failures are refunded. */
 async function attempt(id, fn, onGiveUp) {
@@ -90,9 +90,13 @@ export async function renderJob({ montageId }) {
     await storage.upload(outKey, out, 'video/mp4')
     await storage.putText(srtKey, toSrt(m.transcript ?? [], m.edit_plan?.script ?? 'latin'), 'application/x-subrip')
     const size = (await stat(out)).size
-    await q(`update montages set status='done', output_key=$2, srt_key=$3, finished_at=now(), expires_at=now() + interval '7 days',
-               edit_plan = coalesce(edit_plan,'{}'::jsonb) || $4 where id=$1`,
+    const done = await one(`update montages set status='done', output_key=$2, srt_key=$3, finished_at=now(), expires_at=now() + interval '7 days',
+               edit_plan = coalesce(edit_plan,'{}'::jsonb) || $4 where id=$1 and status='rendering' returning id`,
       [montageId, outKey, srtKey, { progress: 100, stage: 'Tayyor', output_ms: durationMs, output_bytes: size }])
+    if (!done) { // timed out and refunded meanwhile: do not hand out the video as well
+      await Promise.allSettled([storage.remove(outKey), storage.remove(srtKey)])
+      return
+    }
     await enqueue('notify', { montageId, kind: 'done' })
   }), async (e) => {
     await failAndRefund(montageId, `render: ${e.message}`)

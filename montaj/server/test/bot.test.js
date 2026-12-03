@@ -10,7 +10,11 @@ before(async () => {
   bot = createBot()
   bot.botInfo = { id: 1, is_bot: true, first_name: 'Montaj', username: 'montaj_test_bot', can_join_groups: false, can_read_all_group_messages: false, supports_inline_queries: false }
   sent = []
-  bot.api.config.use(async (_prev, method, payload) => { sent.push({ method, payload }); return { ok: true, result: method === 'sendMessage' ? { message_id: 1 } : true } })
+  bot.api.config.use(async (_prev, method, payload) => {
+    sent.push({ method, payload })
+    if (method === 'getFile') return { ok: false, error_code: 400, description: 'Bad Request: file is temporarily unavailable' }
+    return { ok: true, result: method === 'sendMessage' ? { message_id: 1 } : true }
+  })
 })
 after(async () => { await stopBoss(); await pool.end() })
 
@@ -57,4 +61,12 @@ test('approve button without credits points to top-up; someone else\'s montage i
   await bot.handleUpdate(cb(`ap:${m2.id}`))
   assert.equal(last('answerCallbackQuery').show_alert, true)
   assert.match(last('answerCallbackQuery').text, /topilmadi/)
+})
+
+test('a failed Telegram download cancels the draft, so it does not block the 3-active limit', async () => {
+  await bot.handleUpdate(msg({ video: { file_id: 'v1', file_unique_id: 'v1', width: 1, height: 1, duration: 5, mime_type: 'video/mp4', file_size: 900 } }))
+  await bot.handleUpdate(cb('st:sof'))
+  assert.match(last('editMessageText').text, /Xato yuz berdi/)
+  const rows = (await pool.query(`select m.status from montages m join users u on u.id=m.user_id where u.telegram_id=777 and m.source_channel='telegram' and m.transcript is null`)).rows
+  assert.deepEqual(rows.map((r) => r.status), ['cancelled'])
 })

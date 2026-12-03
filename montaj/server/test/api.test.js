@@ -170,3 +170,34 @@ test('caption script: Cyrillic choice changes the .srt; default follows the inte
   const id2 = await mk()
   assert.equal((await c.get(`/montages/${id2}`)).body.script, 'cyrillic')
 })
+
+test('review fixes: restore (cut:false) saves; bad ids are 404; long transcripts fit; one pending trial at a time', async () => {
+  const c = await login(8301)
+  const m = await c.post('/montages', { styleId: 'sof', parts: [{ mime: 'video/mp4', size: 5 }] })
+  const seg = (i, extra = {}) => ({ time: '0:00', start_ms: i * 1000, end_ms: i * 1000 + 900, text: `so'z ${i}`, ...extra })
+  await pool.query(`update montages set status='awaiting_approval', transcript=$2 where id=$1`, [m.body.id, JSON.stringify([seg(0), seg(1, { cut: 'pauza' })])])
+  // restore a cut piece the way the web editor does
+  const r = await c.patch(`/montages/${m.body.id}/transcript`, { transcript: [seg(0), seg(1, { cut: false })] })
+  assert.equal(r.status, 200, JSON.stringify(r.body))
+  assert.match((await c.get(`/montages/${m.body.id}/srt`)).body, /so'z 1/)
+  // malformed ids are "not found", never 500
+  for (const [method, path] of [['PATCH', '/montages/abc/transcript'], ['PATCH', '/montages/abc/options'], ['POST', '/montages/abc/approve'],
+    ['POST', '/montages/abc/cancel'], ['POST', '/montages/abc/fix'], ['GET', '/montages/abc']]) {
+    const x = await c.raw(method, path, method === 'GET' ? undefined : { transcript: [], script: 'latin' })
+    assert.equal(x.status, 404, `${method} ${path}`)
+  }
+  // a 25-minute lesson: ~4 000 words with timestamps (well over 256 kB)
+  const words = Array.from({ length: 45 }, (_, k) => ({ w: `so'zlarimiz${k}`, s: k * 100, e: k * 100 + 90 }))
+  const long = Array.from({ length: 220 }, (_, i) => ({ ...seg(i), words }))
+  assert.ok(JSON.stringify({ transcript: long }).length > 300_000)
+  assert.equal((await c.patch(`/montages/${m.body.id}/transcript`, { transcript: long })).status, 200)
+  // trial: two tabs get the same pending payment; switching provider replaces an unstarted one
+  const t1 = await c.post('/payments', { packageSlug: 'sinov', provider: 'payme' })
+  const t2 = await c.post('/payments', { packageSlug: 'sinov', provider: 'payme' })
+  assert.equal(t2.body.payment.id, t1.body.payment.id)
+  const t3 = await c.post('/payments', { packageSlug: 'sinov', provider: 'click' })
+  assert.notEqual(t3.body.payment.id, t1.body.payment.id)
+  assert.equal((await pool.query('select status from payments where id=$1', [t1.body.payment.id])).rows[0].status, 'cancelled')
+  await pool.query(`update payments set provider_txn_id='x1' where id=$1`, [t3.body.payment.id])
+  assert.equal((await c.post('/payments', { packageSlug: 'sinov', provider: 'payme' })).body.error, 'trial_pending')
+})

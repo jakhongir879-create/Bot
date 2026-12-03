@@ -96,6 +96,29 @@ test('re-edit: opens the text again, the edit reaches the new video; first appro
   assert.equal((await c.get('/me')).body.balance, 115, 'no double refund')
 })
 
+test('review fixes: a transcribe failure does not use up the render retry; a timed-out render that finishes late stays failed', { timeout: 180_000 }, async () => {
+  const c = await login(9004); await buy(c)
+  const id = await uploaded(c)
+  await pool.query('update montages set attempts = 1 where id=$1', [id]) // one transcribe failure before success
+  await transcribeJob({ montageId: id }); await c.post(`/montages/${id}/approve`)
+  assert.equal((await pool.query('select attempts from montages where id=$1', [id])).rows[0].attempts, 0, 'approve starts the render with fresh attempts')
+  const key = (await pool.query(`select edit_plan->>'source_key' k from montages where id=$1`, [id])).rows[0].k
+  await pool.query(`update montages set edit_plan = edit_plan || '{"source_key":"u/none/missing.mp4"}' where id=$1`, [id])
+  await assert.rejects(renderJob({ montageId: id }), 'first render failure is retried, not given up')
+  assert.equal((await c.get(`/montages/${id}`)).body.status, 'rendering')
+  await pool.query(`update montages set edit_plan = edit_plan || jsonb_build_object('source_key', $2::text) where id=$1`, [id, key])
+  // stuck cron times it out and refunds while the retry is "still running": the late finish must not flip it to done
+  await pool.query(`update montages set updated_at = now() - interval '31 minutes' where id=$1`, [id])
+  await pool.query(`alter table montages disable trigger montages_upd`)
+  try { await pool.query(`update montages set updated_at = now() - interval '31 minutes' where id=$1`, [id]); await stuckMontagesJob() } finally { await pool.query(`alter table montages enable trigger montages_upd`) }
+  assert.equal((await c.get(`/montages/${id}`)).body.status, 'failed')
+  await pool.query(`update montages set status='rendering' where id=$1`, [id]) // simulate the in-flight render that claimed it earlier
+  await pool.query(`update montages set status='failed' where id=$1`, [id])
+  await renderJob({ montageId: id })
+  assert.equal((await c.get(`/montages/${id}`)).body.status, 'failed', 'stays failed, not done')
+  assert.equal((await c.get('/me')).body.balance, 150, 'refunded once')
+})
+
 test('credits expire after 30 days; the soonest-expiring lot is used first', async () => {
   const c = await login(9003); await buy(c); await buy(c)
   const uid = (await pool.query('select id from users where telegram_id=9003')).rows[0].id
