@@ -103,6 +103,8 @@ test.describe('F02 edge and negative cases', () => {
     await expect(page).toHaveURL(/\/app\/yangi\/reels\/sarlavha$/)
     // focus moves to the new page's heading, and the next Tab reaches the file picker
     await expect(page.getByRole('heading', { name: 'Videoni yuklang' })).toBeFocused()
+    await page.keyboard.press('Tab') // the "single video / in parts" choice comes first
+    await expect(page.getByRole('radio', { name: 'Bitta video' })).toBeFocused()
     await page.keyboard.press('Tab')
     expect(await page.evaluate(() => document.activeElement?.type)).toBe('file')
   })
