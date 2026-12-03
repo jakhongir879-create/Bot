@@ -1,0 +1,28 @@
+# Sozla: where things stand (2026-12-03)
+
+Read this first in a new session. Repo `jakhongir879-create/bot`, branch `claude/dreamy-tesla-b0fpdf`, folder `montaj/`.
+
+## What it is
+Sozla: Uzbek-language AI video montage (a clean-room rebuild of Montiy's features, own brand). Upload a video → Uzbek speech becomes text → the user checks/edits it → FFmpeg cuts pauses/fillers, adds word-by-word captions (Latin or Cyrillic), levels the voice → finished reels in the web app and in Telegram.
+
+## Done and tested
+- `server/` Node 22 + Express + Postgres (pg) + pg-boss + grammY + FFmpeg. 38 tests (`npm test`, needs local Postgres on :54329).
+- `web/` React + Vite + Tailwind; Telegram Mini App + website; UZ / ЎЗ / RU. `e2e/` Playwright: 66 cases.
+- Credits (90-day lots, refund on failure), trial 5 000 so'm, packs Bloger/Biznes/Agentlik, Payme + Click webhooks (simulated tests only), receipts and admin alerts in Telegram, admin bot commands `/kredit <tg_id> <n> [days]` and `/stat`.
+- Re-edit (reopen the text, re-render; first one free), multi-part upload (hook + main + CTA), Cyrillic captions.
+- **Live Telegram test passed** (2026-12-03): real bot, real file download, render, video sent back to the chat.
+- Docs in `replica/`: `deploy.md` (what to create and in which order), `backend.md`, `launch/pricing.md`, `brand.md`, `bugs.md`, `parity.md` (features 65/100).
+
+## Not done / known gaps (from the owner's first live test)
+1. **Real Uzbek STT never ran** (fake text in tests). Needs an ElevenLabs key (environment → Network secrets, host `api.elevenlabs.io`, header `xi-api-key`) and 3–5 real clips + what was said → `server/scripts/stt-bench.mjs`.
+2. **Voice is only levelled (loudnorm), not denoised.** Add an FFmpeg denoise step (e.g. `highpass` + `afftdn`/`arnndn`) in `server/src/render/ffmpeg.js`, behind a style option, and listen to real clips.
+3. **"Reference video" style** (copy the look of a sample video) is not built. Montiy has it as "AI chat". Needs an LLM/vision step; not started.
+4. **The app/web buttons do not open**: the site is not deployed; in the live test `WEB_ORIGIN` was a placeholder. Deploy per `replica/deploy.md` (Neon, R2, Render, Vercel, domain).
+5. Payme/Click never run against their sandboxes; legal pages have `[..]` placeholders; music library not chosen.
+
+## Owner actions
+- The bot token was pasted in chat: **revoke it in @BotFather (`/revoke`)** and put the new one only in secrets.
+- The current bot is named "montiy" / `@montiyaimontajbot` (the original's name): **create a new bot named Sozla** before launch.
+
+## Run the live bot in a cloud session
+The container needs `api.telegram.org` allowed (done in the "Jakhongir bots + Montiy research" environment). Node there must use the proxy: run with `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`, `BOT_MODE=polling`, the token in the environment (never in files). Grant test credits with `/kredit` after setting `ADMIN_TELEGRAM_IDS`.
