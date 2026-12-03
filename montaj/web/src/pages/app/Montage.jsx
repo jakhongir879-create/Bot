@@ -1,6 +1,6 @@
 // /app/montaj/:id: S06 (approve text), S07 (in progress), S08 (finished), by status.
 import { useParams, useNavigate, Link } from 'react-router'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Download, FileText, Wrench, Film, AlertCircle, XCircle } from 'lucide-react'
 import * as api from '../../data/api.js'
@@ -36,6 +36,23 @@ export default function Montage() {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState()
   const [videoUrl, setVideoUrl] = useState()
+  // Transcript saves: debounced, one at a time, always the latest text (bugs W1/W2)
+  const save = useRef({ timer: null, latest: null, chain: Promise.resolve() })
+  const flushSave = () => {
+    const s = save.current
+    if (s.timer) { clearTimeout(s.timer); s.timer = null }
+    if (s.latest) {
+      const body = s.latest; s.latest = null
+      s.chain = s.chain.then(() => api.saveTranscript(id, body)).then(() => { s.failed = null }, (e) => { s.failed = e; setMsg({ kind: 'error', text: e.message }) })
+    }
+    return s.chain
+  }
+  useEffect(() => () => { flushSave() }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The text being edited lives here, not in the query cache: a background refetch must never
+  // overwrite edits that are not saved yet. Filled once per montage, when its text arrives.
+  const [draft, setDraft] = useState(null)
+  useEffect(() => { setDraft(null) }, [id])
+  useEffect(() => { if (draft === null && m?.status === 'awaiting_approval' && m.transcript) setDraft(m.transcript) }, [draft, m?.status, m?.transcript])
   useEffect(() => {
     if (m?.status === 'done' && m.hasOutput) api.getDownloadUrl(m.id).then(setVideoUrl).catch(() => {})
   }, [m?.id, m?.status, m?.hasOutput])
@@ -75,23 +92,29 @@ export default function Montage() {
                 ))}
               </RadioGroup.Root>
             </div>
-            {m.script === 'cyrillic' && (m.transcript ?? []).find((s) => !s.cut) && (
-              <p className="mt-2 text-sm text-text-muted">Videoda shunday chiqadi: <span lang="uz-Cyrl" className="font-semibold text-text">«{forScript((m.transcript ?? []).find((s) => !s.cut).text, 'cyrillic')}»</span>. Matnni lotinda tahrirlayvering.</p>
+            {m.script === 'cyrillic' && (draft ?? m.transcript ?? []).find((s) => !s.cut) && (
+              <p className="mt-2 text-sm text-text-muted">Videoda shunday chiqadi: <span lang="uz-Cyrl" className="font-semibold text-text">«{forScript((draft ?? m.transcript ?? []).find((s) => !s.cut).text, 'cyrillic')}»</span>. Matnni lotinda tahrirlayvering.</p>
             )}
           </fieldset>
         )}
         <TranscriptEditor
           loading={loading}
           stickyFooter
-          segments={m.transcript ?? []}
+          segments={draft ?? m.transcript ?? []}
           cost={m.cost}
           balance={me?.balance ?? 0}
           onChange={(i, seg) => {
-            const next = m.transcript.map((s, j) => (j === i ? seg : s))
-            qc.setQueryData(qk.montage(id), { ...m, transcript: next })
-            api.saveTranscript(id, next).catch((e) => setMsg({ kind: 'error', text: e.message }))
+            const next = (draft ?? m.transcript).map((s, j) => (j === i ? seg : s))
+            setDraft(next)
+            save.current.latest = next
+            clearTimeout(save.current.timer)
+            save.current.timer = setTimeout(flushSave, 700)
           }}
-          onApprove={() => run(() => api.approveMontage(id))}
+          onApprove={() => run(async () => {
+            await flushSave()
+            if (save.current.failed) throw save.current.failed // never approve text the server does not have
+            return api.approveMontage(id)
+          })}
         />
         {!loading && me && me.balance < m.cost && (
           <p className="mt-3 text-sm text-danger">Kredit yetarli emas. <Link className="font-semibold underline" to="/app/balans">Balansni to'ldiring</Link>, matn saqlanib turadi.</p>
@@ -120,7 +143,8 @@ export default function Montage() {
       <div className="mx-auto grid max-w-4xl gap-6 md:grid-cols-[minmax(0,320px)_1fr]">
         <div className={`relative mx-auto w-full overflow-hidden rounded-lg bg-overlay ${m.type === 'youtube' ? 'aspect-video' : 'aspect-[9/16] max-w-[260px] md:max-w-none'}`}>
           {videoUrl ? (
-            <video src={videoUrl} controls playsInline preload="metadata" className="absolute inset-0 size-full object-contain" aria-label={`${title} videosi`} />
+            <video src={videoUrl} controls playsInline preload="metadata" className="absolute inset-0 size-full object-contain" aria-label={`${title} videosi`}
+              onError={() => api.getDownloadUrl(m.id).then((u) => u && u !== videoUrl && setVideoUrl(u)).catch(() => {})} />
           ) : (
             <div className="absolute inset-0 grid place-items-center bg-gradient-to-b from-surface-2 to-border text-center">
               <div><Film className="mx-auto size-10 text-text-muted" aria-hidden /><p className="mt-2 px-6 text-sm text-text-muted">{api.isFake ? 'Demo rejim: haqiqiy video server bilan chiqadi' : 'Video yuklanmoqda…'}</p></div>

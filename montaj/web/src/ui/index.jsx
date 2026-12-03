@@ -118,7 +118,7 @@ export function StyleCardGroup({ items, value, onChange, label }) {
 }
 
 /* Dropzone ---------------------------------------------------------------- */
-export function Dropzone({ state = 'empty', progress = 0, fileName, error, onFiles, accept = 'video/mp4,video/quicktime' }) {
+export function Dropzone({ state = 'empty', progress = 0, fileName, error, onFiles, onCancel, accept = 'video/mp4,video/quicktime' }) {
   const id = useId()
   const [over, setOver] = useState(false)
   const input = useRef(null)
@@ -129,7 +129,7 @@ export function Dropzone({ state = 'empty', progress = 0, fileName, error, onFil
           <Film className="size-5 text-text-muted" aria-hidden />
           <span className="min-w-0 flex-1 truncate text-sm font-medium">{fileName}</span>
           {state === 'done' ? <CheckCircle2 className="size-5 text-success" aria-label="Yuklandi" /> :
-            <button type="button" aria-label="Bekor qilish" className="rounded-sm p-1 text-text-muted hover:bg-surface-2"><X className="size-4" /></button>}
+            <button type="button" aria-label="Yuklashni bekor qilish" onClick={onCancel} className="rounded-sm p-1 text-text-muted hover:bg-surface-2"><X className="size-4" /></button>}
         </div>
         {state === 'uploading' && (
           <div className="mt-3">
@@ -231,7 +231,7 @@ export function ProgressCard({ title, status, progress = 0, stage, queue, live =
           <p className="mt-1 text-xs text-text-muted">{progress}% · {stage}</p>
         </>
       )}
-      {status === 'queued' && <p className="mt-1 text-sm text-text-muted">Sizdan oldin {queue} ta video bor. Tayyor bo'lganda Telegram'ga yozamiz.</p>}
+      {status === 'queued' && <p className="mt-1 text-sm text-text-muted">{Number.isFinite(queue) ? `Sizdan oldin ${queue} ta video bor. ` : ''}Tayyor bo'lganda Telegram'ga yozamiz.</p>}
       {failed && <p className="mt-1 text-sm text-text-muted">Kreditlar hisobingizga qaytarildi.</p>}
     </div>
   )

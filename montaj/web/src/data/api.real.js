@@ -76,7 +76,7 @@ export async function createMontage({ styleId, file, media = 'video' }) {
   return { id: r.id, status: 'uploading' }
 }
 
-export async function uploadMontageFile(id, file, onProgress) {
+export async function uploadMontageFile(id, file, onProgress, signal) {
   const [u] = uploads.get(id) ?? []
   if (!u) throw new ApiError('no_upload', 'Yuklash havolasi topilmadi, qaytadan boshlang')
   await new Promise((resolve, reject) => {
@@ -86,6 +86,8 @@ export async function uploadMontageFile(id, file, onProgress) {
     x.upload.onprogress = (e) => e.lengthComputable && onProgress?.(Math.round((e.loaded / e.total) * 100))
     x.onload = () => (x.status >= 200 && x.status < 300 ? resolve() : reject(new ApiError('upload', 'Yuklashda xato')))
     x.onerror = () => reject(new ApiError('network', 'Yuklash uzildi. Internetni tekshiring.'))
+    x.onabort = () => reject(new ApiError('aborted', 'Yuklash bekor qilindi.'))
+    signal?.addEventListener('abort', () => x.abort(), { once: true })
     x.send(file)
   })
   uploads.delete(id)

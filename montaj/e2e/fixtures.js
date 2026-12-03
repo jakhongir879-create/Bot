@@ -12,14 +12,17 @@ export const newUserId = (info) => 100_000 + info.workerIndex * 10_000 + info.pa
 const EXTERNAL = /telegram\.org|fonts\.googleapis|fonts\.gstatic/
 
 export const test = base.extend({
-  guard: [async ({ page }, use) => {
+  guard: [async ({ page }, use, info) => {
     const problems = []
+    // tests that cut the network on purpose mark themselves: their own aborted requests are not app errors
+    const netExpected = () => info.annotations.some((a) => a.type === 'expect-network-errors')
     page.on('console', (m) => {
       if (m.type() !== 'error') return
       const where = m.location()?.url ?? ''
       if (EXTERNAL.test(where) || EXTERNAL.test(m.text()) || /ERR_TUNNEL_CONNECTION_FAILED|ERR_INTERNET_DISCONNECTED/.test(m.text())) return
       // 4xx answers are expected in negative tests; the app shows them as messages
       if (/status of 4\d\d/.test(m.text())) return
+      if (netExpected() && /net::ERR_(FAILED|ABORTED)/.test(m.text())) return
       problems.push(`console: ${m.text()}`)
     })
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`))

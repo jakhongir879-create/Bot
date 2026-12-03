@@ -70,8 +70,11 @@ export async function createMontage({ styleId, file }) {
 }
 
 // Simulated upload (the real one is a presigned PUT to R2 with XHR progress).
-export async function uploadMontageFile(id, file, onProgress) {
-  for (let p = 0; p <= 100; p += 20) { onProgress?.(p); await wait(150) }
+export async function uploadMontageFile(id, file, onProgress, signal) {
+  for (let p = 0; p <= 100; p += 20) {
+    if (signal?.aborted) throw new ApiError('aborted', 'Yuklash bekor qilindi.')
+    onProgress?.(p); await wait(150)
+  }
   const m = find(id); m.status = 'transcribing'; m.updatedAt = Date.now(); save()
   // fake "transcribe" job
   setTimeout(() => {

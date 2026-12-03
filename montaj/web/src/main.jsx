@@ -24,7 +24,7 @@ if (tg?.colorScheme) document.documentElement.dataset.theme = tg.colorScheme
 const router = createBrowserRouter([
   { path: '/', element: <Landing /> },                                  // S01
   { path: '/kirish', element: <SignIn /> },                             // S02
-  { path: '/design', element: <DesignPage /> },
+  ...(import.meta.env.DEV ? [{ path: '/design', element: <DesignPage /> }] : []),
   { path: '/oferta', element: <Offer /> },
   { path: '/maxfiylik', element: <Privacy /> },
   {
