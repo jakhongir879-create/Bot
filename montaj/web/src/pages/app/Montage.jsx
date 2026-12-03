@@ -11,6 +11,7 @@ import * as RadioGroup from '@radix-ui/react-radio-group'
 import { forScript } from '../../lib/translit.js'
 import { CaptionPicker } from './CaptionPicker.jsx'
 import { MusicPicker } from './MusicPicker.jsx'
+import { ClipPicker, ClipResults } from './Clips.jsx'
 import { useT, errText, rich } from '../../i18n/index.jsx'
 
 const toSec = (t) => t.split(':').reduce((a, b) => a * 60 + Number(b), 0)
@@ -40,6 +41,7 @@ export default function Montage() {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState()
   const [videoUrl, setVideoUrl] = useState()
+  const clipSave = useRef(Promise.resolve())
   // Transcript saves: debounced, one at a time, always the latest text (bugs W1/W2)
   const save = useRef({ timer: null, latest: null, chain: Promise.resolve() })
   const flushSave = () => {
@@ -81,6 +83,13 @@ export default function Montage() {
       <div className="mx-auto max-w-2xl">
         <PageHeader title={t('Matnni tekshiring')} sub={t("Subtitr va ekrandagi yozuvlar shu matndan olinadi. Xato so'zni tuzating, kesilgan bo'lakni kerak bo'lsa qaytaring.")} />
         {msg && <div className="mb-3"><Toast kind={msg.kind}>{msg.text}{msg.code === 'no_credits' && <> · <Link className="underline" to="/app/balans">{t("To'ldirish")}</Link></>}</Toast></div>}
+        {!loading && m.clips?.length > 0 && (
+          <ClipPicker clips={m.clips} cost={m.cost}
+            onChange={(idx) => { // one PATCH at a time, in click order: the last choice always lands last
+              clipSave.current = clipSave.current.then(() => api.setMontageOptions(id, { clips: idx }))
+                .then((r) => r && qc.setQueryData(qk.montage(id), r), (e) => setMsg({ kind: 'error', text: errText(t, e) }))
+            }} />
+        )}
         {!loading && (
           <fieldset className="mb-4 rounded-lg bg-surface p-4">
             <legend className="sr-only">{t('Subtitr yozuvi')}</legend>
@@ -154,6 +163,15 @@ export default function Montage() {
 
   // S08 -----------------------------------------------------------------------
   if (m.status === 'done') {
+    if (m.clips?.some((c) => c.ready)) {
+      const daysLeft = Math.max(0, Math.ceil((m.expiresAt - Date.now()) / 864e5))
+      return (
+        <div className="mx-auto max-w-4xl">
+          <PageHeader back="/app/tarix" title={t('Kliplar tayyor')} sub={`${title}. ` + t("Yana {n} kun saqlanadi, keyin o'chiriladi: yuklab oling.", { n: daysLeft })} />
+          <ClipResults m={m} />
+        </div>
+      )
+    }
     const srtUrl = !api.downloadSrt && m.transcript ? URL.createObjectURL(new Blob([toSrt(m.transcript)], { type: 'application/x-subrip' })) : null
     const daysLeft = Math.max(0, Math.ceil((m.expiresAt - Date.now()) / 864e5))
     return (

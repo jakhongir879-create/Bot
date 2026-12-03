@@ -1,7 +1,7 @@
 // Data layer. FAKE implementation with the same signatures as the real API in
 // replica/architecture.md. /replica-backend swaps the bodies for fetch() calls;
 // no screen imports anything but these functions.
-import { TYPES, STYLES, PACKAGES, TRIAL, DEMO_TRANSCRIPT } from './seed.js'
+import { TYPES, STYLES, PACKAGES, TRIAL, DEMO_TRANSCRIPT, DEMO_CLIPS } from './seed.js'
 
 const KEY = 'montaj.fake.v1'
 const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms))
@@ -89,7 +89,9 @@ export async function uploadMontageFile(id, file, onProgress, signal) {
   setTimeout(() => {
     const x = db.montages.find((y) => y.id === id)
     if (x && x.status === 'transcribing') {
-      x.transcript = DEMO_TRANSCRIPT.map((s) => ({ ...s })); x.status = 'awaiting_approval'; save()
+      x.transcript = DEMO_TRANSCRIPT.map((s) => ({ ...s })); x.status = 'awaiting_approval'
+      if (x.styleSlug === 'klip') { x.clips = DEMO_CLIPS.map((c, i) => ({ ...c, i, ready: false })); x.cost = 30 * x.clips.filter((c) => c.selected).length }
+      save()
     }
   }, 2500)
   return m
@@ -112,13 +114,14 @@ export async function saveTranscript(id, transcript) {
   return structuredClone(m)
 }
 
-export async function setMontageOptions(id, { script, caption, music }) {
+export async function setMontageOptions(id, { script, caption, music, clips }) {
   await wait(100)
   const m = find(id)
   if (m.status !== 'awaiting_approval') throw new ApiError('state', 'Sozlamani endi o\'zgartirib bo\'lmaydi')
   if (script) m.script = script
   if (caption) m.caption = caption
   if (music) m.music = music
+  if (clips && m.clips) { m.clips = m.clips.map((c, i) => ({ ...c, selected: clips.includes(i) })); m.cost = 30 * clips.length }
   save()
   return structuredClone(m)
 }
@@ -127,6 +130,7 @@ export async function approveMontage(id) {
   await wait(300)
   const m = find(id)
   if (m.status !== 'awaiting_approval') return structuredClone(m) // double click: idempotent
+  if (m.clips && !m.clips.some((c) => c.selected)) throw new ApiError('no_clips', 'Kamida bitta klipni tanlang')
   if (db.credits < m.cost) throw new ApiError('no_credits', 'Kredit yetarli emas')
   db.credits -= m.cost
   Object.assign(m, { status: 'queued', approvedAt: Date.now(), charged: m.cost, queue: 2 })
@@ -166,6 +170,7 @@ function tick(m) {
     m.status = 'failed'; db.credits += m.charged ?? 0; m.refunded = m.charged; m.charged = 0
   } else {
     m.status = 'done'; m.progress = 100; m.finishedAt = Date.now(); m.expiresAt = Date.now() + 7 * 864e5
+    if (m.clips) m.clips = m.clips.map((c) => ({ ...c, ready: c.selected }))
   }
   save()
 }

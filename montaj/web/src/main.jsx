@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { createBrowserRouter, createHashRouter, createMemoryRouter, RouterProvider } from 'react-router'
+import { createBrowserRouter, createHashRouter, createMemoryRouter, RouterProvider, Navigate } from 'react-router'
 import { I18nProvider } from './i18n/index.jsx'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import './styles/app.css'
@@ -39,7 +39,7 @@ const router = makeRouter([
       { path: 'studio/:id', element: <ComingSoon title="Studio" text="Tayyor videoda matn, rang va musiqani o'zgartirish." /> }, // S09
       { path: 'subtitr', element: <ComingSoon title="Subtitr muharriri" /> },   // S10
       { path: 'editor', element: <ComingSoon title="Editor" /> },               // S11
-      { path: 'podkast', element: <ComingSoon title="Podkastdan kliplar" /> },  // S12
+      { path: 'podkast', element: <Navigate to="/app/yangi/podcast" replace /> },  // S12: the podcast type
       { path: 'matndan', element: <ComingSoon title="Matndan video" /> },       // S13
       { path: 'chat', element: <ComingSoon title="AI yordamchi" /> },           // S14
       { path: 'balans', element: <Balance /> },                         // S15

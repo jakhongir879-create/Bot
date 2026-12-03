@@ -133,6 +133,21 @@ export function createBot() {
       await ctx.answerCallbackQuery({ text: tr(u.language, e.status ? e.message : 'Xato'), show_alert: true })
     }
   })
+  // podcast: include/exclude one suggested clip
+  bot.callbackQuery(new RegExp(`^ck:${ID}:(\\d{1,2})$`), async (ctx) => {
+    const u = await me(ctx)
+    try {
+      const m0 = await montages.getOwned(u.id, ctx.match[1])
+      const i = Number(ctx.match[2])
+      const sel = (m0.edit_plan?.clips ?? []).map((c, k) => (k === i ? !c.selected : !!c.selected))
+      await montages.setOptions(u.id, m0.id, { clips: sel.flatMap((on, k) => (on ? [k] : [])) })
+      const m = await montages.getOwned(u.id, m0.id)
+      await ctx.answerCallbackQuery()
+      await ctx.editMessageReplyMarkup({ reply_markup: approvalKeyboard(m, u.language) }).catch(() => {})
+    } catch (e) {
+      await ctx.answerCallbackQuery({ text: tr(u.language, e.status ? e.message : 'Xato'), show_alert: true })
+    }
+  })
   bot.callbackQuery(new RegExp(`^cb:${ID}$`), (ctx) => captionMenu(ctx, ctx.match[1], null))
   bot.callbackQuery(new RegExp(`^cl:${ID}:(${Object.keys(CAPTION_NAMES.look).join('|')})$`), (ctx) => captionMenu(ctx, ctx.match[1], { look: ctx.match[2] }))
   bot.callbackQuery(new RegExp(`^cp:${ID}:(${Object.keys(CAPTION_NAMES.pos).join('|')})$`), (ctx) => captionMenu(ctx, ctx.match[1], { pos: ctx.match[2] }))

@@ -8,6 +8,7 @@ import { storage } from '../storage/index.js'
 import { enqueue } from '../queue.js'
 import { transcribe as stt } from '../stt/index.js'
 import { segment } from '../stt/segment.js'
+import { suggestClips, clipSegments } from '../services/clips.js'
 import { normalize, extractAudio, renderStyle, musicPathFor } from '../render/ffmpeg.js'
 import { toSrt } from '../services/srt.js'
 import { failAndRefund } from '../services/montages.js'
@@ -16,13 +17,16 @@ import { notifyUser, sendReceipt, sendAdmin } from './notify.js'
 import { alertAdmins } from '../queue.js'
 
 const MAX_ATTEMPTS = 2
-const MAX_SOURCE_MS = { reels: 3 * 60_000, youtube: 30 * 60_000, subtitle: 30 * 60_000 }
+const MAX_SOURCE_MS = { reels: 3 * 60_000, youtube: 30 * 60_000, subtitle: 30 * 60_000, podcast: 90 * 60_000 }
 const withDir = async (fn) => {
   const dir = await mkdtemp(path.join(tmpdir(), 'montaj-'))
   try { return await fn(dir) } finally { await rm(dir, { recursive: true, force: true }) }
 }
 const loadMontage = (id) => one(`select m.*, s.slug as style_slug, s.config as style_config, s.type_code, s.credit_cost as style_cost,
                                        t.aspect from montages m join styles s on s.id=m.style_id join montage_types t on t.code=s.type_code where m.id=$1`, [id])
+/** Segments of one clip for the .srt: drop what is outside, move the clip to start at 0 (cuts inside still apply in toSrt). */
+const shiftForSrt = (segs, clip) => segs.filter((x) => !x.cut || x.cut !== 'klipdan tashqarida')
+  .map((x) => ({ ...x, start_ms: x.start_ms - clip.start_ms, end_ms: x.end_ms - clip.start_ms }))
 const setPlan = (id, patch) => q(`update montages set edit_plan = coalesce(edit_plan,'{}'::jsonb) || $2 where id=$1 and status='rendering'`, [id, patch])
 
 /** Retries once, then gives up: transcribe failures cost nothing; render failures are refunded. */
@@ -56,9 +60,18 @@ export async function transcribeJob({ montageId }) {
     await extractAudio(src, audio)
     const words = await stt(audio, info.durationMs)
     const segments = segment(words, { minPauseMs: m.style_config?.min_pause_ms ?? 400 })
+    const plan = { source_key: sourceKey }
+    if (m.type_code === 'podcast') {
+      plan.clips = suggestClips(segments)
+      if (!plan.clips.length) {
+        await q(`update montages set status='failed', error=$2 where id=$1`, [montageId, 'Klip uchun yetarli gap topilmadi: kamida 20 soniyalik uzluksiz suhbat kerak'])
+        await enqueue('notify', { montageId, kind: 'failed' })
+        return
+      }
+    }
     const r = await one(`update montages set status='awaiting_approval', transcript=$2, duration_ms=$3,
                            edit_plan = coalesce(edit_plan,'{}'::jsonb) || $4 where id=$1 and status='transcribing' returning id`,
-      [montageId, JSON.stringify(segments), info.durationMs, { source_key: sourceKey }])
+      [montageId, JSON.stringify(segments), info.durationMs, plan])
     if (r) await enqueue('notify', { montageId, kind: 'awaiting_approval' })
   }), async (e) => {
     await q(`update montages set status='failed', error=$2 where id=$1 and status='transcribing'`, [montageId, `transcribe: ${e.message}`.slice(0, 500)])
@@ -78,23 +91,36 @@ export async function renderJob({ montageId }) {
     if (!sourceKey) throw new Error('source missing')
     const src = path.join(dir, 'source.mp4')
     await storage.download(sourceKey, src)
-    const out = path.join(dir, 'out.mp4')
     const stage = (p) => (p < 35 ? 'Pauzalar kesilmoqda' : p < 75 ? 'Subtitr qo\'yilmoqda' : 'Ovoz va musiqa')
-    const { durationMs } = await renderStyle({
-      src, out, workdir: dir, aspect: m.aspect, segments: m.transcript ?? [],
-      style: { slug: m.style_slug, config: m.style_config }, musicPath: musicPathFor(m.edit_plan?.music ?? m.style_config?.music ?? 'yoq'), script: m.edit_plan?.script ?? 'latin', caption: m.edit_plan?.caption,
-      onProgress: (p) => setPlan(montageId, { progress: p, stage: stage(p) }).catch(() => {}),
-    })
-    const outKey = `u/${m.user_id}/m/${montageId}/montaj.mp4`
-    const srtKey = `u/${m.user_id}/m/${montageId}/subtitr.srt`
-    await storage.upload(outKey, out, 'video/mp4')
-    await storage.putText(srtKey, toSrt(m.transcript ?? [], m.edit_plan?.script ?? 'latin'), 'application/x-subrip')
-    const size = (await stat(out)).size
+    const script = m.edit_plan?.script ?? 'latin'
+    const base = { src, workdir: dir, aspect: m.aspect, style: { slug: m.style_slug, config: m.style_config },
+      musicPath: musicPathFor(m.edit_plan?.music ?? m.style_config?.music ?? 'yoq'), script, caption: m.edit_plan?.caption }
+    // a podcast renders each selected clip as its own video; everything else renders once
+    const clips = m.type_code === 'podcast' ? (m.edit_plan?.clips ?? []).map((c, i) => ({ ...c, i })).filter((c) => c.selected) : [null]
+    if (!clips.length) throw new Error('no clips selected')
+    const outputs = {}
+    let firstKeys = null, totalMs = 0, bytes = 0
+    for (const [k, clip] of clips.entries()) {
+      const segs = clip ? clipSegments(m.transcript ?? [], clip) : (m.transcript ?? [])
+      const out = path.join(dir, `out-${k}.mp4`)
+      const { durationMs } = await renderStyle({ ...base, out, segments: segs,
+        onProgress: (p) => setPlan(montageId, { progress: Math.floor((k * 100 + p) / clips.length), stage: clips.length > 1 ? `${k + 1}/${clips.length}-klip` : stage(p) }).catch(() => {}) })
+      const name = clip ? `klip-${clip.i + 1}` : 'montaj'
+      const outKey = `u/${m.user_id}/m/${montageId}/${name}.mp4`
+      const srtKey = `u/${m.user_id}/m/${montageId}/${clip ? `klip-${clip.i + 1}` : 'subtitr'}.srt`
+      await storage.upload(outKey, out, 'video/mp4')
+      // the .srt follows the output timeline: keep only the clip's segments, shifted to start at 0
+      await storage.putText(srtKey, toSrt(clip ? shiftForSrt(segs, clip) : segs, script), 'application/x-subrip')
+      if (clip) outputs[clip.i] = { key: outKey, srt: srtKey, ms: durationMs }
+      firstKeys ??= { outKey, srtKey }
+      totalMs += durationMs; bytes += (await stat(out)).size
+    }
+    const allKeys = [firstKeys.outKey, firstKeys.srtKey, ...Object.values(outputs).flatMap((o) => [o.key, o.srt])]
     const done = await one(`update montages set status='done', output_key=$2, srt_key=$3, finished_at=now(), expires_at=now() + interval '7 days',
                edit_plan = coalesce(edit_plan,'{}'::jsonb) || $4 where id=$1 and status='rendering' returning id`,
-      [montageId, outKey, srtKey, { progress: 100, stage: 'Tayyor', output_ms: durationMs, output_bytes: size }])
+      [montageId, firstKeys.outKey, firstKeys.srtKey, { progress: 100, stage: 'Tayyor', output_ms: totalMs, output_bytes: bytes, ...(clips[0] ? { outputs } : {}) }])
     if (!done) { // timed out and refunded meanwhile: do not hand out the video as well
-      await Promise.allSettled([storage.remove(outKey), storage.remove(srtKey)])
+      await Promise.allSettled([...new Set(allKeys)].map((key) => storage.remove(key)))
       return
     }
     await enqueue('notify', { montageId, kind: 'done' })
@@ -128,7 +154,7 @@ export async function notifyJob({ montageId, paymentId, kind, text }) {
 export async function expireCreditsJob() { await tx((c) => credits.expireLots(c)) }
 
 export async function cleanupFilesJob() {
-  const rows = (await q(`select m.id, m.output_key, m.srt_key, m.edit_plan->>'source_key' as source_key, m.status,
+  const rows = (await q(`select m.id, m.output_key, m.srt_key, m.edit_plan->>'source_key' as source_key, m.edit_plan->'outputs' as outputs, m.status,
                                 array(select file_key from montage_parts p where p.montage_id=m.id) as parts
                          from montages m
                          where (m.status='done' and m.expires_at < now())
@@ -138,9 +164,10 @@ export async function cleanupFilesJob() {
     // parts can be shared with a fix: only delete when no live montage still points at them
     const shared = await one(`select 1 from montage_parts p join montages m on m.id=p.montage_id
                               where p.file_key = any($1) and m.id <> $2 and m.status not in ('expired','failed','cancelled') limit 1`, [r.parts, r.id])
-    const keys = [r.output_key, r.srt_key, ...(shared ? [] : [r.source_key, ...r.parts])].filter(Boolean)
+    const clipKeys = Object.values(r.outputs ?? {}).flatMap((o) => [o.key, o.srt])
+    const keys = [...new Set([r.output_key, r.srt_key, ...clipKeys, ...(shared ? [] : [r.source_key, ...r.parts])])].filter(Boolean)
     await Promise.allSettled(keys.map((k) => storage.remove(k)))
-    await q(`update montages set status = case when status='done' then 'expired' else status end, output_key=null, srt_key=null where id=$1`, [r.id])
+    await q(`update montages set status = case when status='done' then 'expired' else status end, output_key=null, srt_key=null, edit_plan = edit_plan - 'outputs' where id=$1`, [r.id])
   }
 }
 

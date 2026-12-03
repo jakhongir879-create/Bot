@@ -2,12 +2,14 @@
 export const TYPES = [
   { id: 'reels', icon: 'Smartphone', title: 'Reels', hint: 'Instagram, TikTok, Shorts uchun tik video', from: 35 },
   { id: 'youtube', icon: 'MonitorPlay', title: 'YouTube dars', hint: 'Gorizontal 16:9 dars va qo\'llanma', from: 15 },
-  { id: 'podcast', icon: 'Mic', title: 'Podkastdan kliplar', hint: 'Uzun suhbatdan qisqa lavhalar', disabled: true },
+  { id: 'podcast', icon: 'Mic', title: 'Podkastdan kliplar', hint: 'Uzun suhbatdan qisqa lavhalar', from: 30 },
   { id: 'subtitle', icon: 'Captions', title: 'Faqat subtitr', hint: 'Video kesilmaydi, ustiga matn tushadi', from: 3 },
   { id: 'blog', icon: 'Clapperboard', title: 'Vlog', hint: 'Sayohat va kundalik videolar', disabled: true },
 ]
 
 export const STYLES = [
+  { id: 'klip', type: 'podcast', name: 'Klip', cost: 30, cost_unit: 'clip', preview: 'eng yaxshi lavha', voice: false, aspect: '9:16',
+    about: "Uzun suhbatdan eng yaxshi 20–60 soniyalik lavhalar: har biri alohida vertikal reels, subtitr va musiqa bilan." },
   { id: 'sof', type: 'reels', name: 'Sof', cost: 35, preview: 'har bir so\'z', voice: false, aspect: '9:16',
     about: 'Pauzalar kesiladi, har bir so\'z o\'z vaqtida chiqadi, ostida sokin musiqa.' },
   { id: 'sarlavha', type: 'reels', name: 'Sarlavha', cost: 45, preview: 'KATTA HOOK', voice: false, aspect: '9:16',
@@ -40,3 +42,11 @@ export const DEMO_TRANSCRIPT = [
 ]
 
 export const formatSom = (n) => new Intl.NumberFormat('uz-UZ').format(n).replace(/,/g, ' ')
+
+// demo podcast: what the server suggests after transcribing a long talk (services/clips.js)
+export const DEMO_CLIPS = [
+  { start_ms: 42_000, end_ms: 81_000, title: "Nega ko'pchilik reklamaga pul sarflaydi", text: "Nega ko'pchilik reklamaga pul sarflaydi? Chunki natijani oldindan o'lchamaydi. Eng katta xato 3 ta narsada…", selected: true },
+  { start_ms: 150_000, end_ms: 196_000, title: 'Eng katta xato 3 ta narsada', text: 'Eng katta xato 3 ta narsada. Birinchisi, mijozni bilmaslik. Ikkinchisi, taklif aniq emas…', selected: true },
+  { start_ms: 305_000, end_ms: 340_000, title: 'Bilasizmi, mijoz aslida nima istaydi', text: "Bilasizmi, mijoz aslida nima istaydi? U o'z muammosining yechimini istaydi…", selected: true },
+  { start_ms: 410_000, end_ms: 438_000, title: 'Shuning uchun gapni muammodan boshlang', text: "Shuning uchun gapni muammodan boshlang. Keyin bitta aniq qadamni ko'rsating.", selected: false },
+]

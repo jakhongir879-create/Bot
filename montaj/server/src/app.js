@@ -156,8 +156,9 @@ export function createApp({ telegramWebhook } = {}) {
   }))
   app.patch('/montages/:id/options', requireUser, ah(async (req, res) => {
     const o = body(z.object({ script: z.enum(['latin', 'cyrillic']).optional(),
-      caption: z.object({ look: z.enum(Object.keys(CAPTION_LOOKS)), pos: z.enum(CAPTION_POS), size: z.enum(Object.keys(CAPTION_SIZE)), on: z.boolean().optional() }).optional(), music: z.enum(MUSIC).optional() })
-      .refine((x) => x.script || x.caption || x.music, 'empty'), req)
+      caption: z.object({ look: z.enum(Object.keys(CAPTION_LOOKS)), pos: z.enum(CAPTION_POS), size: z.enum(Object.keys(CAPTION_SIZE)), on: z.boolean().optional() }).optional(), music: z.enum(MUSIC).optional(),
+      clips: z.array(z.number().int().min(0).max(19)).max(20).optional() })
+      .refine((x) => x.script || x.caption || x.music || x.clips, 'empty'), req)
     res.json(montages.toPublic(await montages.setOptions(req.user.id, id(req), o)))
   }))
   app.post('/montages/:id/approve', requireUser, ah(async (req, res) => res.json(montages.toPublic(await montages.approve(req.user.id, id(req))))))
@@ -168,11 +169,22 @@ export function createApp({ telegramWebhook } = {}) {
   app.get('/montages/:id/download', requireUser, ah(async (req, res) => {
     const m = await montages.getOwned(req.user.id, id(req))
     if (m.status !== 'done' || !m.output_key) throw notFound('Video hali tayyor emas')
+    const clip = req.query.clip === undefined ? null : Number(req.query.clip)
+    if (clip !== null) { // one clip of a podcast
+      const o = Number.isInteger(clip) ? m.edit_plan?.outputs?.[clip] : null
+      if (!o) throw notFound('Bunday klip yo\'q')
+      return res.json({ url: await storage.getUrl(o.key, `${m.title || 'podkast'} - ${clip + 1}-klip.mp4`) })
+    }
     res.json({ url: await storage.getUrl(m.output_key, `${m.title || 'montaj'}.mp4`) })
   }))
   app.get('/montages/:id/srt', requireUser, ah(async (req, res) => {
     const m = await montages.getOwned(req.user.id, id(req))
     if (!m.transcript) throw notFound('Matn hali yo\'q')
+    if (req.query.clip !== undefined) {
+      const o = m.edit_plan?.outputs?.[Number(req.query.clip)]
+      if (!o?.srt) throw notFound('Bunday klip yo\'q')
+      return res.json({ url: await storage.getUrl(o.srt, `${m.title || 'podkast'} - ${Number(req.query.clip) + 1}-klip.srt`) })
+    }
     res.set('content-type', 'application/x-subrip; charset=utf-8')
     res.attachment(`${(m.title || 'montaj').replace(/[^\p{L}\p{N} _-]/gu, '')}.srt`)
     res.send(toSrt(m.transcript, m.edit_plan?.script ?? 'latin'))

@@ -214,3 +214,49 @@ test('click: bad sign, wrong amount, prepare + complete twice grants once', asyn
   assert.equal((await clickCall('complete', clickBody(p, 1, { merchant_prepare_id: p.id }))).error, -4)
   assert.equal((await c.get('/me')).body.balance, 150)
 })
+
+test('podcast: suggested clips, pay per selected clip, each clip rendered as its own 9:16 video', { timeout: 240_000 }, async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'mt-pod-'))
+  const long = path.join(dir, 'podcast.mp4') // 100 s, landscape, like a studio recording
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=15', '-f', 'lavfi', '-i', 'sine=frequency=220',
+    '-t', '100', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-shortest', long])
+  const c = await login(9101); await buy(c)
+  const bytes = readFileSync(long)
+  const m = await c.post('/montages', { styleId: 'klip', parts: [{ mime: 'video/mp4', size: bytes.length, name: 'podkast.mp4' }] })
+  await fetch(m.body.uploads[0].url, { method: 'PUT', body: bytes })
+  await c.post(`/montages/${m.body.id}/uploaded`)
+  const id = m.body.id
+  await transcribeJob({ montageId: id })
+  const m1 = (await c.get(`/montages/${id}`)).body
+  assert.equal(m1.status, 'awaiting_approval')
+  assert.ok(m1.clips.length >= 2, `clips suggested: ${m1.clips.length}`)
+  for (const x of m1.clips) assert.ok(x.end_ms - x.start_ms >= 20_000 && x.end_ms - x.start_ms <= 60_000)
+  assert.equal(m1.cost, 30 * m1.clips.filter((x) => x.selected).length)
+  // choose exactly two clips
+  const two = (await c.patch(`/montages/${id}/options`, { clips: [0, 1] })).body
+  assert.deepEqual(two.clips.map((x) => x.selected), m1.clips.map((_, i) => i < 2))
+  assert.equal(two.cost, 60)
+  assert.equal((await c.patch(`/montages/${id}/options`, { clips: [99] })).status, 400)
+  assert.equal((await c.patch(`/montages/${id}/options`, { clips: [] })).status, 200)
+  assert.equal((await c.post(`/montages/${id}/approve`)).body.error, 'no_clips')
+  await c.patch(`/montages/${id}/options`, { clips: [0, 1] })
+  const before = (await c.get('/me')).body.balance
+  assert.equal((await c.post(`/montages/${id}/approve`)).body.status, 'queued')
+  assert.equal((await c.get('/me')).body.balance, before - 60)
+  await renderJob({ montageId: id })
+  const m2 = (await c.get(`/montages/${id}`)).body
+  assert.equal(m2.status, 'done', JSON.stringify(m2).slice(0, 300))
+  assert.deepEqual(m2.clips.map((x) => x.ready), m2.clips.map((_, i) => i < 2))
+  for (const i of [0, 1]) {
+    const url = (await c.get(`/montages/${id}/download?clip=${i}`)).body.url
+    const r = await fetch(url); assert.equal(r.status, 200)
+    const f = path.join(dir, `clip${i}.mp4`); (await import('node:fs')).writeFileSync(f, Buffer.from(await r.arrayBuffer()))
+    const info = await probe(f)
+    assert.equal(info.width, 1080); assert.equal(info.height, 1920)
+    const want = m2.clips[i].end_ms - m2.clips[i].start_ms
+    assert.ok(info.durationMs > 15_000 && info.durationMs <= want + 500, `clip ${i}: ${info.durationMs} ms of ${want}`)
+    const srt = await (await fetch((await c.get(`/montages/${id}/srt?clip=${i}`)).body.url)).text()
+    assert.match(srt, /^1\n00:00:0/) // starts at the beginning of the clip
+  }
+  assert.equal((await c.get(`/montages/${id}/download?clip=2`)).status, 404)
+})

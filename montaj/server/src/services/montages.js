@@ -10,7 +10,10 @@ const ACTIVE = `('uploading','transcribing','awaiting_approval','queued','render
 const EXT = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a' }
 
 /** Price of a montage: per video, or per started minute of the source (subtitles only). */
-export function priceOf(cost, unit, durationMs) {
+export const selectedClips = (m) => (m.edit_plan?.clips ?? []).filter((c) => c.selected)
+/** Price at approval: per video, per started minute, or per selected clip. */
+export function priceOf(cost, unit, durationMs, clips = 1) {
+  if (unit === 'clip') return cost * clips
   if (unit !== 'minute') return cost
   return cost * Math.max(1, Math.ceil((durationMs ?? 0) / 60_000))
 }
@@ -19,11 +22,13 @@ export function toPublic(m) {
   if (!m) return m
   return {
     id: m.id, status: m.status, title: m.title, styleId: m.style_id, styleSlug: m.style_slug, styleName: m.style_name,
-    type: m.type_code, cost: m.credit_cost ?? priceOf(m.style_cost, m.cost_unit, m.duration_ms), costUnit: m.cost_unit, charged: m.credits_charged, transcript: m.transcript,
+    type: m.type_code, cost: m.credit_cost ?? priceOf(m.style_cost, m.cost_unit, m.duration_ms, selectedClips(m).length), costUnit: m.cost_unit, charged: m.credits_charged, transcript: m.transcript,
     progress: m.progress ?? null, stage: m.stage ?? null, error: m.status === 'failed' ? 'Montaj chiqmadi, kredit qaytarildi' : null,
     fixOf: m.fix_of, createdAt: m.created_at, approvedAt: m.approved_at, durationMs: m.duration_ms, parts: m.parts_count ?? undefined,
     finishedAt: m.finished_at, expiresAt: m.expires_at, hasOutput: !!m.output_key, hasSrt: !!m.srt_key, script: m.edit_plan?.script ?? 'latin', caption: { look: 'klassik', pos: 'past', size: 'm', on: m.style_slug !== 'dars', ...(m.edit_plan?.caption ?? {}) },
     music: m.edit_plan?.music ?? m.style_config?.music ?? 'yoq',
+    clips: m.edit_plan?.clips?.map(({ start_ms, end_ms, title, text, selected }, i) => ({ i, start_ms, end_ms, title, text, selected: !!selected,
+      ready: !!m.edit_plan?.outputs?.[i] })),
   }
 }
 
@@ -88,8 +93,14 @@ export async function markUploaded(userId, id) {
 }
 
 /** Caption options chosen on S06 (before approval only). */
-export async function setOptions(userId, id, { script, caption, music }) {
+export async function setOptions(userId, id, { script, caption, music, clips }) {
   const patch = { ...(script ? { script } : {}), ...(caption ? { caption } : {}), ...(music ? { music } : {}) }
+  if (clips) { // indexes of the suggested clips to render
+    const m = await getOwned(userId, id)
+    const all = m.edit_plan?.clips ?? []
+    if (!all.length || clips.some((i) => i >= all.length)) throw bad('bad_clips', 'Bunday klip yo\'q')
+    patch.clips = all.map((c, i) => ({ ...c, selected: clips.includes(i) }))
+  }
   const r = await one(`update montages set edit_plan = coalesce(edit_plan,'{}'::jsonb) || $3 where id=$1 and user_id=$2 and status='awaiting_approval' returning id`,
     [id, userId, patch])
   if (!r) throw conflict('state', 'Sozlamani endi o\'zgartirib bo\'lmaydi')
@@ -110,7 +121,8 @@ export async function approve(userId, id) {
     if (!m) throw notFound('Montaj topilmadi')
     if (m.status !== 'awaiting_approval') return { queued: false }
     const { priority } = await credits.balance(c, userId)
-    m.credit_cost = priceOf(m.credit_cost, m.cost_unit, m.duration_ms)
+    m.credit_cost = priceOf(m.credit_cost, m.cost_unit, m.duration_ms, selectedClips(m).length)
+    if (m.cost_unit === 'clip' && !selectedClips(m).length) throw bad('no_clips', 'Kamida bitta klipni tanlang')
     if (m.fix_of) {
       await c.query('select id from montages where id=$1 for update', [m.fix_of]) // serialise re-edits of one video
       m.credit_cost = await fixPrice(c, m.fix_of, id)
@@ -146,11 +158,11 @@ export async function requestFix(userId, id) {
     const open = await c.query(`select id from montages where fix_of=$1 and status='awaiting_approval' limit 1`, [id])
     if (open.rows[0]) return open.rows[0].id // one open re-edit at a time: reuse it
     const newId = randomUUID()
-    const { source_key, title, script, caption, music } = m.edit_plan ?? {}
+    const { source_key, title, script, caption, music, clips } = m.edit_plan ?? {}
     await c.query(`insert into montages (id, user_id, style_id, source_channel, status, transcript, duration_ms, edit_plan, credit_cost, fix_of)
                    values ($1,$2,$3,$4,'awaiting_approval',$5,$6,$7,$8,$9)`,
       [newId, userId, m.style_id, m.source_channel, JSON.stringify(m.transcript), m.duration_ms,
-       { source_key, script, caption, music, title: `${(title ?? 'video').replace(/ \(qayta\)$/, '')} (qayta)` }, await fixPrice(c, id), id])
+       { source_key, script, caption, music, clips, title: `${(title ?? 'video').replace(/ \(qayta\)$/, '')} (qayta)` }, await fixPrice(c, id), id])
     await c.query(`insert into montage_parts (montage_id, ord, role, media, file_key, mime, size_bytes, duration_ms)
                    select $2, ord, role, media, file_key, mime, size_bytes, duration_ms from montage_parts where montage_id=$1`, [id, newId])
     return newId

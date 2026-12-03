@@ -29,11 +29,11 @@ Only the public landing page could be compared: Montiy's app screens need a logi
 ## Missing, in build order
 - [must] ai: O'zbek nutqini matnga aylantirish (STT), partial  (eng qiyin qism: o'zbek STT sifati | ElevenLabs Scribe driver written; NOT yet run with a real key; fake STT in dev/tests)
 - [must] billing: To'lov: Click / Payme / Uzum (yoki agregator), partial  (merchant shartnoma kerak | Payme JSON-RPC + Click prepare/complete written and tested with simulated calls; needs the providers' sandbox before launch; Uzum not done)
-- [must] montaj: Montaj turini tanlash (Reels / YouTube / Blog / Podkast / Subtitr), partial  (S03 done; Reels+YouTube active, rest 'coming soon')
+- [must] montaj: Montaj turini tanlash (Reels / YouTube / Blog / Podkast / Subtitr), partial  (S03 done; Reels, YouTube, Podkast, Subtitr active; Blog 'coming soon')
 - [must] montaj: Stil tanlash (har stilning narxi va namunasi bilan), partial  (stillar o'zimizniki bo'ladi; ularniki emas | S04 done with 3 own styles; sample videos not rendered yet)
 - [must] notifications: Tayyor videoni Telegramda yuborish + tayyor bo'lganda xabar, partial  (notify job sends text/video; tested only with an intercepted API, not a live bot)
 - [must] render: Fon musiqasi (litsenziyali kutubxona), done  (o'z kutubxonamiz yoki ochiq litsenziyali | 3 own synthesised tracks, per-style default, user choice, sidechain ducking)
-- [should] ai: Podkastdan lavhalarni avtomatik topish va 9:16 kesish, no  (LLM bilan lavha tanlash + yuzni kadrlash)
+- [should] ai: Podkastdan lavhalarni avtomatik topish va 9:16 kesish, partial  (heuristic clip finder: hooks, full sentences, 20–60 s; centre crop. Not yet: LLM ranking, face-tracking crop)
 - [should] auth: Kirish: telefon raqam + SMS kod, no  (SMS provayder kerak (Eskiz/PlayMobile))
 - [should] billing: Sinov montaji arzon narxda (har hisob/karta uchun 1 marta), no
 - [should] editor: Studio: tayyor videoda matn/rang/shrift/musiqani o'zgartirish, no

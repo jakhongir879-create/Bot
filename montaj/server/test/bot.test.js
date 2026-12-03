@@ -42,7 +42,7 @@ test('video: >20 MB is sent to the app, small one gets the style keyboard, voice
   assert.match(last('sendMessage').text, /20 MB dan katta/)
   await bot.handleUpdate(msg({ video: { file_id: 'small', file_unique_id: 's', width: 1, height: 1, duration: 10, mime_type: 'video/mp4', file_size: 1000 } }))
   const kb = last('sendMessage').reply_markup.inline_keyboard.map((r) => r[0].callback_data)
-  assert.deepEqual(kb, ['st:sof', 'st:sarlavha', 'st:dars', 'st:subtitr'])
+  assert.deepEqual(kb, ['st:sof', 'st:sarlavha', 'st:dars', 'st:subtitr', 'st:klip'])
   assert.equal(last('sendMessage').reply_markup.inline_keyboard[3][0].text, 'Subtitr · 3 ⚡/daq')
   await bot.handleUpdate(msg({ voice: { file_id: 'v', file_unique_id: 'v', duration: 5, mime_type: 'audio/ogg', file_size: 500 } }))
   assert.deepEqual(last('sendMessage').reply_markup.inline_keyboard.map((r) => r[0].callback_data), ['st:dars'])
@@ -143,4 +143,25 @@ test('caption menu: open, pick look/position/size, back; dars has no menu; appro
   sent.length = 0
   await bot.handleUpdate(cb(`cl:${m.id}:sariq`))
   assert.equal(last('answerCallbackQuery').show_alert, true)
+})
+
+test('podcast approval: numbered clip toggles change the price; none selected cannot be approved', async () => {
+  const u = (await pool.query('select id from users where telegram_id=777')).rows[0]
+  const clips = [0, 1, 2].map((i) => ({ start_ms: i * 70_000, end_ms: i * 70_000 + 40_000, title: `Mavzu ${i + 1}`, text: 'x', selected: i < 2 }))
+  const m = (await pool.query(`insert into montages (user_id, style_id, source_channel, status, transcript, edit_plan)
+    select $1, id, 'telegram', 'awaiting_approval', '[]', $2 from styles where slug='klip' returning id`, [u.id, { clips }])).rows[0]
+  const { approvalKeyboard, clipLines } = await import('../src/jobs/notify.js')
+  const row = (await pool.query(`select m.*, s.slug as style_slug, s.config as style_config, s.credit_cost as style_cost, s.cost_unit from montages m join styles s on s.id=m.style_id where m.id=$1`, [m.id])).rows[0]
+  assert.equal(clipLines(row), '1) 0:00–0:40 · Mavzu 1\n2) 1:10–1:50 · Mavzu 2\n3) 2:20–3:00 · Mavzu 3')
+  let kb = approvalKeyboard(row, 'uz').inline_keyboard
+  assert.deepEqual(kb[0].map((b) => b.text), ['✅ 1', '✅ 2', '⬜ 3'])
+  assert.equal(kb[1][0].text, '✅ Tasdiqlash (60 ⚡)')
+  await bot.handleUpdate(cb(`ck:${m.id}:2`))
+  kb = last('editMessageReplyMarkup').reply_markup.inline_keyboard
+  assert.deepEqual(kb[0].map((b) => b.text), ['✅ 1', '✅ 2', '✅ 3'])
+  assert.equal(kb[1][0].text, '✅ Tasdiqlash (90 ⚡)')
+  for (const i of [0, 1, 2]) await bot.handleUpdate(cb(`ck:${m.id}:${i}`))
+  sent.length = 0
+  await bot.handleUpdate(cb(`ap:${m.id}`))
+  assert.match(last('answerCallbackQuery').text, /Kamida bitta klip/)
 })

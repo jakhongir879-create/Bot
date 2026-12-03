@@ -10,7 +10,7 @@ import { Dropzone, Button } from '../../ui/index.jsx'
 import { PageHeader } from '../../layout/PageHeader.jsx'
 import { useT, errText } from '../../i18n/index.jsx'
 
-const MAX_SEC = { reels: 180, youtube: 1800, subtitle: 1800 } // same limits as the server
+const MAX_SEC = { reels: 180, youtube: 1800, subtitle: 1800, podcast: 5400 } // same limits as the server
 const MAX_BYTES = 500 * 1024 * 1024
 const OK_TYPES = ['video/mp4', 'video/quicktime']
 
@@ -41,7 +41,7 @@ export default function Upload() {
   const abortRef = useRef(null)
   const t = useT()
   const max = MAX_SEC[type] ?? MAX_SEC.reels
-  const tooLong = (sec) => t(type === 'youtube' ? "Video {n} daqiqa. YouTube dars uchun 30 daqiqagacha bo'lishi kerak." : type === 'subtitle' ? "Video {n} daqiqa. 30 daqiqagacha bo'lishi kerak." : "Video {n} daqiqa. Reels uchun 3 daqiqagacha bo'lishi kerak.", { n: Math.ceil(sec / 60) })
+  const tooLong = (sec) => t(type === 'youtube' ? "Video {n} daqiqa. YouTube dars uchun 30 daqiqagacha bo'lishi kerak." : type === 'subtitle' ? "Video {n} daqiqa. 30 daqiqagacha bo'lishi kerak." : type === 'podcast' ? "Video {n} daqiqa. 90 daqiqagacha bo'lishi kerak." : "Video {n} daqiqa. Reels uchun 3 daqiqagacha bo'lishi kerak.", { n: Math.ceil(sec / 60) })
 
   /** Type and size checks for one file; returns its duration (seconds, or null if unknown) or throws a message. */
   async function check(file) {
@@ -126,7 +126,7 @@ export default function Upload() {
           </div>
         </section>
       ) : (
-        <Dropzone state={state} progress={progress} fileName={fileName} error={error} onFiles={onFiles} onCancel={() => abortRef.current?.abort()} hint={type === 'reels' ? 'MP4 yoki MOV · 3 daqiqagacha' : 'MP4 yoki MOV · 30 daqiqagacha'} />
+        <Dropzone state={state} progress={progress} fileName={fileName} error={error} onFiles={onFiles} onCancel={() => abortRef.current?.abort()} hint={type === 'reels' ? 'MP4 yoki MOV · 3 daqiqagacha' : type === 'podcast' ? 'MP4 yoki MOV · 90 daqiqagacha' : 'MP4 yoki MOV · 30 daqiqagacha'} />
       )}
       <aside className="mt-5 flex gap-3 rounded-lg bg-surface p-4 text-sm">
         <Lightbulb className="size-5 shrink-0 text-credit" aria-hidden />

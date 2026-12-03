@@ -6,7 +6,7 @@ import path from 'node:path'
 import { config } from '../config.js'
 import { storage } from '../storage/index.js'
 import { tr } from '../i18n.js'
-import { priceOf } from '../services/montages.js'
+import { priceOf, selectedClips } from '../services/montages.js'
 import { telegramClientOptions } from '../telegram-client.js'
 
 let api
@@ -40,12 +40,21 @@ export const CAPTION_NAMES = {
 export const MUSIC_NAMES = { sokin: 'Sokin', quvnoq: 'Quvnoq', ilhom: 'Ilhom', yoq: "Yo'q" }
 export const musicOf = (m) => m.edit_plan?.music ?? m.style_config?.music ?? 'yoq'
 export const captionOf = (m) => ({ look: 'klassik', pos: 'past', size: 'm', on: m.style_slug !== 'dars', ...(m.edit_plan?.caption ?? {}) })
-const costOf = (m) => m.credit_cost ?? priceOf(m.style_cost, m.cost_unit, m.duration_ms)
+const costOf = (m) => m.credit_cost ?? priceOf(m.style_cost, m.cost_unit, m.duration_ms, selectedClips(m).length)
+const mmss = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
+/** "1) 0:42–1:20 · Nega ko'pchilik…" per suggested clip. */
+export const clipLines = (m) => (m.edit_plan?.clips ?? []).map((c, i) => `${i + 1}) ${mmss(c.start_ms)}–${mmss(c.end_ms)} · ${c.title}`).join('\n')
 
 /** m: a montage row with style_slug, style_cost, cost_unit, duration_ms, edit_plan. */
 export function approvalKeyboard(m, lang = m.language) {
   const t = (k, v) => tr(lang, k, v)
-  const kb = new InlineKeyboard().text(t('✅ Tasdiqlash ({n} ⚡)', { n: costOf(m) }), `ap:${m.id}`).row()
+  const kb = new InlineKeyboard()
+  const clips = m.edit_plan?.clips ?? []
+  if (clips.length) { // podcast: tap a number to include/exclude that clip
+    clips.forEach((c, i) => kb.text(`${c.selected ? '✅' : '⬜'} ${i + 1}`, `ck:${m.id}:${i}`))
+    kb.row()
+  }
+  kb.text(t('✅ Tasdiqlash ({n} ⚡)', { n: costOf(m) }), `ap:${m.id}`).row()
   const c = captionOf(m)
   kb.text(`🎵 ${t('Musiqa')}: ${t(MUSIC_NAMES[musicOf(m)])}`, `mu:${m.id}`).row()
   kb.text(c.on ? `🎨 ${t('Subtitr')}: ${t(CAPTION_NAMES.look[c.look])}, ${t(CAPTION_NAMES.pos[c.pos]).toLowerCase()}` : `🎨 ${t("Subtitr: yo'q")}`, `cs:${m.id}`).row()
@@ -72,6 +81,12 @@ export async function notifyUser(m, kind) {
   const t = (k, v) => tr(m.language, k, v)
   const title = `«${m.title}»`
   if (kind === 'awaiting_approval') {
+    if (m.edit_plan?.clips?.length) {
+      await tg().sendMessage(chat,
+        `${t('🎙 {title}: {n} ta klip topildi.', { title, n: m.edit_plan.clips.length })}\n\n${clipLines(m)}\n\n${t("Kerakli kliplarni belgilang (✅), keyin tasdiqlang. Har bir klip alohida reels bo'ladi.")}`,
+        { reply_markup: approvalKeyboard(m) })
+      return
+    }
     const kept = (m.transcript ?? []).filter((s) => !s.cut).map((s) => s.text)
     const preview = kept.join(' ').slice(0, 700)
     const cuts = (m.transcript ?? []).filter((s) => s.cut).length
@@ -84,21 +99,32 @@ export async function notifyUser(m, kind) {
     const refunded = m.status === 'failed' && m.approved_at
     const tooLong = /^Video (\d+) daqiqa: bu tur uchun (\d+) daqiqagacha/.exec(m.error ?? '')
     await tg().sendMessage(chat, `${t('😔 {title} montaji chiqmadi.', { title })}${refunded ? ' ' + t('Kreditlar hisobingizga qaytarildi.') : ''}\n` +
-      (tooLong ? t('Video {n} daqiqa: bu tur uchun {max} daqiqagacha.', { n: tooLong[1], max: tooLong[2] }) : t("Qayta urinib ko'ring yoki qo'llab-quvvatlashga yozing.")))
+      (tooLong ? t('Video {n} daqiqa: bu tur uchun {max} daqiqagacha.', { n: tooLong[1], max: tooLong[2] })
+        : /^Klip uchun/.test(m.error ?? '') ? t('Klip uchun yetarli gap topilmadi: kamida 20 soniyalik uzluksiz suhbat kerak')
+          : t("Qayta urinib ko'ring yoki qo'llab-quvvatlashga yozing.")))
     return
   }
   if (kind === 'done') {
     const kb = new InlineKeyboard().webApp(t('Ochish'), appUrl(`/app/montaj/${m.id}`))
     const dir = await mkdtemp(path.join(tmpdir(), 'tg-'))
     try {
-      const f = path.join(dir, 'montaj.mp4')
-      await storage.download(m.output_key, f)
-      const caption = t('✅ {title} tayyor ({style}). Video 7 kun saqlanadi.', { title, style: m.style_name })
-      if ((await stat(f)).size <= TG_UPLOAD_MAX) {
-        await tg().sendVideo(chat, new InputFile(f, `${m.title}.mp4`), { caption, supports_streaming: true, reply_markup: kb })
-      } else {
-        await tg().sendMessage(chat, `${caption}\n${t('Fayl Telegram uchun katta: ilovadan yuklab oling.')}`, { reply_markup: kb })
+      // a podcast: one video per clip; otherwise the single montage
+      const outputs = Object.entries(m.edit_plan?.outputs ?? {}).sort((a, b) => a[0] - b[0])
+      const items = outputs.length
+        ? outputs.map(([i, o]) => ({ key: o.key, name: `${m.title} - ${Number(i) + 1}-klip`,
+          caption: t('✅ {n}-klip: {clip}', { n: Number(i) + 1, clip: m.edit_plan.clips?.[i]?.title ?? '' }) }))
+        : [{ key: m.output_key, name: m.title, caption: t('✅ {title} tayyor ({style}). Video 7 kun saqlanadi.', { title, style: m.style_name }) }]
+      for (const [k, it] of items.entries()) {
+        const f = path.join(dir, `out-${k}.mp4`)
+        await storage.download(it.key, f)
+        const opts = k === items.length - 1 ? { reply_markup: kb } : {}
+        if ((await stat(f)).size <= TG_UPLOAD_MAX) {
+          await tg().sendVideo(chat, new InputFile(f, `${it.name}.mp4`), { caption: it.caption, supports_streaming: true, ...opts })
+        } else {
+          await tg().sendMessage(chat, `${it.caption}\n${t('Fayl Telegram uchun katta: ilovadan yuklab oling.')}`, opts)
+        }
       }
+      if (outputs.length) await tg().sendMessage(chat, t('Kliplar 7 kun saqlanadi.'))
     } finally { await rm(dir, { recursive: true, force: true }) }
   }
 }

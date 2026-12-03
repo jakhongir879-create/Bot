@@ -116,7 +116,7 @@ export const setMontageOptions = async (id, options) => norm(await call('PATCH',
 export const approveMontage = async (id) => norm(await call('POST', `/montages/${id}/approve`))
 export const cancelMontage = (id) => call('POST', `/montages/${id}/cancel`)
 export const requestFix = async (id) => norm(await call('POST', `/montages/${id}/fix`, {}))
-export const getDownloadUrl = async (id) => (await call('GET', `/montages/${id}/download`)).url
+export const getDownloadUrl = async (id, clip) => (await call('GET', `/montages/${id}/download${clip == null ? '' : `?clip=${clip}`}`)).url
 export async function downloadSrt(id, filename) {
   const r = await fetch(`${BASE}/montages/${id}/srt`, { credentials: 'include', headers: token ? { authorization: `Bearer ${token}` } : {} })
   if (!r.ok) throw new ApiError('srt', 'Subtitr hali tayyor emas')
