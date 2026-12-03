@@ -27,6 +27,7 @@ export function toPublic(m) {
     fixOf: m.fix_of, createdAt: m.created_at, approvedAt: m.approved_at, durationMs: m.duration_ms, parts: m.parts_count ?? undefined,
     finishedAt: m.finished_at, expiresAt: m.expires_at, hasOutput: !!m.output_key, hasSrt: !!m.srt_key, script: m.edit_plan?.script ?? 'latin', caption: { look: 'klassik', pos: 'past', size: 'm', on: m.style_slug !== 'dars', ...(m.edit_plan?.caption ?? {}) },
     music: m.edit_plan?.music ?? m.style_config?.music ?? 'yoq',
+    reference: m.edit_plan?.reference ? { captions: m.edit_plan.reference.captions, cutsPerMin: m.edit_plan.reference.cutsPerMin } : null,
     clips: m.edit_plan?.clips?.map(({ start_ms, end_ms, title, text, selected }, i) => ({ i, start_ms, end_ms, title, text, selected: !!selected,
       ready: !!m.edit_plan?.outputs?.[i] })),
   }

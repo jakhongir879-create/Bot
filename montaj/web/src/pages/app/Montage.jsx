@@ -2,7 +2,7 @@
 import { useParams, useNavigate, Link } from 'react-router'
 import { useState, useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Download, FileText, Wrench, Film, AlertCircle, XCircle } from 'lucide-react'
+import { Download, FileText, Wrench, Film, AlertCircle, XCircle, Sparkles } from 'lucide-react'
 import * as api from '../../data/api.js'
 import { qk, useMontage, useMe } from '../../data/queries.js'
 import { TranscriptEditor, ProgressCard, Button, EmptyState, Toast } from '../../ui/index.jsx'
@@ -107,6 +107,17 @@ export default function Montage() {
             </div>
             {m.script === 'cyrillic' && (draft ?? m.transcript ?? []).find((s) => !s.cut) && (
               <p className="mt-2 text-sm text-text-muted">{rich(t('Videoda shunday chiqadi: {sample}. Matnni lotinda tahrirlayvering.'), { sample: <span lang="uz-Cyrl" className="font-semibold text-text">«{forScript((draft ?? m.transcript ?? []).find((s) => !s.cut).text, 'cyrillic')}»</span> })}</p>
+            )}
+            {m.reference && (
+              <p className="mt-4 flex gap-2 rounded-md bg-bg p-3 text-sm" role="status">
+                <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
+                <span>{m.reference.captions?.on
+                  ? t("Namunadan olindi: subtitr {pos}, {look}; montaj tempi {pace}. Pastda o'zgartirsangiz bo'ladi.", {
+                    pos: t({ tepa: 'tepada', orta: "o'rtada", past: 'pastda' }[m.reference.captions.pos]),
+                    look: t(m.reference.captions.look === 'sariq' ? 'sariq' : 'oq'),
+                    pace: t(m.reference.cutsPerMin >= 20 ? 'tez' : m.reference.cutsPerMin >= 8 ? "o'rtacha" : 'sokin') })
+                  : t("Namunada subtitr topilmadi, shuning uchun subtitr o'chirildi. Pastda yoqsangiz bo'ladi.")}</span>
+              </p>
             )}
             {(
               <CaptionPicker value={m.caption} defaultOn={m.styleSlug !== 'dars'}

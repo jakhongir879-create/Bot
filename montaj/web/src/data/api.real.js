@@ -73,7 +73,7 @@ const uploads = new Map()
 /** One file, or parts in play order: files = [{ file, role: 'hook' | 'main' | 'cta' }]. */
 export async function createMontage({ styleId, file, files, media = 'video' }) {
   const list = files ?? [{ file, role: 'main' }]
-  const main = list.find((x) => x.role === 'main') ?? list[0]
+  const main = list.find((x) => x.role === 'main') ?? list.find((x) => x.role !== 'ref')
   const r = await call('POST', '/montages', { styleId, title: main.file.name,
     parts: list.map(({ file: f, role }) => ({ mime: f.type || 'video/mp4', size: f.size, name: f.name, role, media })) })
   uploads.set(r.id, r.uploads)

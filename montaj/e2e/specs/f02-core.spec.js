@@ -17,7 +17,7 @@ test.describe('F02 reels with a package', () => {
     await a11y('S04')
     await page.getByRole('button', { name: 'Video yuklash' }).click()
     await a11y('S05')
-    await page.locator('input[type=file]').setInputFiles('.tmp/clip.mp4')
+    await page.locator('input[type=file]:not([data-ref])').setInputFiles('.tmp/clip.mp4')
     await expect(page.getByRole('button', { name: 'Tasdiqlash va montaj qilish' })).toBeVisible({ timeout: 60_000 })
     await a11y('S06')
     await page.getByRole('button', { name: 'Tasdiqlash va montaj qilish' }).click()

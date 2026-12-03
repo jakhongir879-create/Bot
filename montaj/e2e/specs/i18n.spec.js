@@ -19,7 +19,7 @@ test('Russian interface: no untranslated Uzbek on the main screens', async ({ pa
   }
   // the text screen and the finished screen
   await page.goto('/app/yangi/reels/sof')
-  await page.locator('input[type=file]').setInputFiles('.tmp/clip.mp4')
+  await page.locator('input[type=file]:not([data-ref])').setInputFiles('.tmp/clip.mp4')
   await page.waitForURL(/\/app\/montaj\//)
   await expect(page.getByRole('button', { name: 'Подтвердить и смонтировать' })).toBeVisible({ timeout: 60_000 })
   const id = page.url().split('/').pop()

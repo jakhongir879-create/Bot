@@ -10,6 +10,7 @@ import { transcribe as stt } from '../stt/index.js'
 import { segment } from '../stt/segment.js'
 import { suggestClips, clipSegments } from '../services/clips.js'
 import { followSpeaker } from '../render/reframe.js'
+import { analyseReference, settingsFrom } from '../render/reference.js'
 import { normalize, extractAudio, renderStyle, musicPathFor } from '../render/ffmpeg.js'
 import { toSrt } from '../services/srt.js'
 import { failAndRefund } from '../services/montages.js'
@@ -44,9 +45,19 @@ export async function transcribeJob({ montageId }) {
   const m = await loadMontage(montageId)
   if (!m || m.status !== 'transcribing') return
   await attempt(montageId, () => withDir(async (dir) => {
-    const parts = (await q('select * from montage_parts where montage_id=$1 order by ord', [montageId])).rows
+    const all = (await q('select * from montage_parts where montage_id=$1 order by ord', [montageId])).rows
+    const parts = all.filter((p) => p.role !== 'ref'), refPart = all.find((p) => p.role === 'ref')
     const local = []
     for (const p of parts) { const f = path.join(dir, `part-${p.ord}`); await storage.download(p.file_key, f); local.push(f) }
+    // a reference reel: read its caption look and pace; the user's own later choices still win
+    let reference = null
+    if (refPart && !m.edit_plan?.reference) {
+      try {
+        const f = path.join(dir, 'reference'); await storage.download(refPart.file_key, f)
+        const r = await analyseReference(f)
+        reference = { captions: r.captions, cutsPerMin: r.cutsPerMin, ...settingsFrom(r) }
+      } catch (e) { console.error(`[job] reference for ${montageId}:`, e.message) } // a bad reference never blocks the montage
+    }
     const src = path.join(dir, 'source.mp4')
     // a podcast keeps its wide frame: each clip is cropped to 9:16 later, following the speaker
     const info = await normalize(local, src, m.type_code === 'podcast' ? 'original' : m.aspect)
@@ -61,8 +72,9 @@ export async function transcribeJob({ montageId }) {
     const audio = path.join(dir, 'audio.mp3')
     await extractAudio(src, audio)
     const words = await stt(audio, info.durationMs)
-    const segments = segment(words, { minPauseMs: m.style_config?.min_pause_ms ?? 400 })
+    const segments = segment(words, { minPauseMs: reference?.min_pause_ms ?? m.style_config?.min_pause_ms ?? 400 })
     const plan = { source_key: sourceKey }
+    if (reference) { plan.reference = reference; if (!m.edit_plan?.caption) plan.caption = reference.caption }
     if (m.type_code === 'podcast') {
       plan.clips = suggestClips(segments)
       if (!plan.clips.length) {

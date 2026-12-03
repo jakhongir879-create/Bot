@@ -58,7 +58,7 @@ export { expect }
 /** Upload on S05 and wait for S06 with the text ready. */
 export async function uploadAndWaitForText(page, file = FILES.clip, style = 'sof') {
   await page.goto(`/app/yangi/${style === 'dars' ? 'youtube' : 'reels'}/${style}`)
-  await page.locator('input[type=file]').setInputFiles(file)
+  await page.locator('input[type=file]:not([data-ref])').setInputFiles(file)
   await page.waitForURL(/\/app\/montaj\//)
   await expect(page.getByRole('button', { name: 'Tasdiqlash va montaj qilish' })).toBeVisible({ timeout: 60_000 })
   return page.url().split('/').pop()

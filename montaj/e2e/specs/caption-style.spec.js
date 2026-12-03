@@ -41,3 +41,15 @@ test('music: style default, pick another track, preview button, saved', async ({
   const r = await page.request.get('/music/ilhom.mp3')
   expect(r.status()).toBe(200)
 })
+
+test('reference reel: optional on S05, its caption look is applied on S06', async ({ page, signIn }) => {
+  test.setTimeout(150_000)
+  await signIn({ credits: 100 })
+  await page.goto('/app/yangi/reels/sof')
+  await page.getByLabel('Namuna video').setInputFiles('.tmp/ref.mp4')
+  await expect(page.getByText('ref.mp4')).toBeVisible()
+  await page.locator('input[type=file]:not([data-ref])').last().setInputFiles('.tmp/clip.mp4')
+  await expect(page.getByRole('button', { name: 'Tasdiqlash va montaj qilish' })).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByText(/Namunadan olindi: subtitr tepada, sariq/)).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'Tepada' })).toHaveAttribute('aria-checked', 'true')
+})

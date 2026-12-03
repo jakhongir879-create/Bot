@@ -61,7 +61,7 @@ const LIMIT_ACTIVE = 3
 const isActive = (m) => ['uploading', 'transcribing', 'awaiting_approval', 'queued', 'rendering'].includes(m.status)
 
 export async function createMontage({ styleId, file, files }) {
-  file ??= (files.find((x) => x.role === 'main') ?? files[0]).file
+  file ??= (files.find((x) => x.role === 'main') ?? files.find((x) => x.role !== 'ref')).file
   await wait()
   needUser()
   const style = STYLES.find((s) => s.id === styleId)
@@ -70,7 +70,7 @@ export async function createMontage({ styleId, file, files }) {
     throw new ApiError('limit', `Bir vaqtda ${LIMIT_ACTIVE} tagacha montaj. Birortasi tugashini kuting.`)
   }
   const m = {
-    id: uid(), styleId, styleSlug: style.id, styleName: style.name, music: { sof: 'sokin', sarlavha: 'quvnoq' }[style.id] ?? 'yoq', type: style.type, cost: style.cost,
+    id: uid(), hasRef: !!files?.some((x) => x.role === 'ref'), styleId, styleSlug: style.id, styleName: style.name, music: { sof: 'sokin', sarlavha: 'quvnoq' }[style.id] ?? 'yoq', type: style.type, cost: style.cost,
     title: (file?.name ?? 'video').replace(/\.[^.]+$/, '').slice(0, 80),
     status: 'uploading', progress: 0, createdAt: Date.now(), transcript: null,
   }
@@ -90,6 +90,10 @@ export async function uploadMontageFile(id, file, onProgress, signal) {
     const x = db.montages.find((y) => y.id === id)
     if (x && x.status === 'transcribing') {
       x.transcript = DEMO_TRANSCRIPT.map((s) => ({ ...s })); x.status = 'awaiting_approval'
+      if (x.hasRef) { // demo: what the server reads from a reference reel
+        x.reference = { captions: { on: true, pos: 'past', look: 'sariq' }, cutsPerMin: 14 }
+        x.caption = { look: 'sariq', pos: 'past', size: 'm', on: true }
+      }
       if (x.styleSlug === 'klip') { x.clips = DEMO_CLIPS.map((c, i) => ({ ...c, i, ready: false })); x.cost = 30 * x.clips.filter((c) => c.selected).length }
       save()
     }

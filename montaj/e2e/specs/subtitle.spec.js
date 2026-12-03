@@ -11,7 +11,7 @@ test('subtitles only: pick the type, per-minute price, video not cut', async ({ 
   await page.getByRole('button', { name: 'Video yuklash' }).click()
   await expect(page.getByText('MP4 yoki MOV · 30 daqiqagacha')).toBeVisible()
   await expect(page.getByRole('radio', { name: 'Qismlar bilan' })).toHaveCount(0)
-  await page.locator('input[type=file]').setInputFiles('.tmp/clip.mp4')
+  await page.locator('input[type=file]:not([data-ref])').setInputFiles('.tmp/clip.mp4')
   await expect(page.getByRole('button', { name: 'Tasdiqlash va montaj qilish' })).toBeVisible({ timeout: 60_000 })
   const id = page.url().split('/').pop()
   await page.getByRole('button', { name: 'Tasdiqlash va montaj qilish' }).click()

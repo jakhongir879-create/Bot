@@ -13,9 +13,9 @@ test.describe('F02 edge and negative cases', () => {
   test('F02-E7 + E8 too long and wrong type are refused before upload', async ({ page, signIn }) => {
     await signIn()
     await page.goto('/app/yangi/reels/sof')
-    await page.locator('input[type=file]').setInputFiles(FILES.long)
+    await page.locator('input[type=file]:not([data-ref])').setInputFiles(FILES.long)
     await expect(page.getByText(/daqiqa\. Reels uchun 3 daqiqagacha/)).toBeVisible()
-    await page.locator('input[type=file]').setInputFiles(FILES.png)
+    await page.locator('input[type=file]:not([data-ref])').setInputFiles(FILES.png)
     await expect(page.getByText('Faqat MP4 yoki MOV fayl qabul qilinadi.')).toBeVisible()
     expect(await (await page.request.get(`${API}/montages`)).json()).toEqual([])
   })
@@ -34,10 +34,10 @@ test.describe('F02 edge and negative cases', () => {
     await page.goto('/app/yangi/reels/sof')
     await expect(page.getByText('Videoni shu yerga tashlang yoki tanlang')).toBeVisible()
     await context.setOffline(true)
-    await page.locator('input[type=file]').setInputFiles(FILES.clip)
+    await page.locator('input[type=file]:not([data-ref])').setInputFiles(FILES.clip)
     await expect(page.getByText(/Internet|uzildi/)).toBeVisible()
     await context.setOffline(false)
-    await page.locator('input[type=file]').setInputFiles(FILES.clip)
+    await page.locator('input[type=file]:not([data-ref])').setInputFiles(FILES.clip)
     await page.waitForURL(/\/app\/montaj\//)
   })
 
@@ -81,7 +81,7 @@ test.describe('F02 edge and negative cases', () => {
     await signIn()
     for (let i = 0; i < 3; i++) await uploadAndWaitForText(page)
     await page.goto('/app/yangi/reels/sof')
-    await page.locator('input[type=file]').setInputFiles(FILES.clip)
+    await page.locator('input[type=file]:not([data-ref])').setInputFiles(FILES.clip)
     await expect(page.getByText(/Bir vaqtda 3 tagacha montaj/)).toBeVisible()
   })
 

@@ -134,8 +134,9 @@ export function createApp({ telegramWebhook } = {}) {
   app.post('/montages', requireUser, ah(async (req, res) => {
     const b = body(z.object({
       styleId: z.string().max(40), title: z.string().max(120).optional(), channel: z.enum(['web', 'telegram', 'ios', 'android', 'desktop']).default('web'),
-      parts: z.array(z.object({ role: z.enum(['hook', 'main', 'cta']).default('main'), media: z.enum(['video', 'voice']).default('video'),
-        mime: z.string().max(40), size: z.number().int().positive(), name: z.string().max(200).optional() })).min(1).max(3),
+      parts: z.array(z.object({ role: z.enum(['hook', 'main', 'cta', 'ref']).default('main'), media: z.enum(['video', 'voice']).default('video'),
+        mime: z.string().max(40), size: z.number().int().positive(), name: z.string().max(200).optional() })).min(1).max(4)
+        .refine((ps) => ps.filter((p) => p.role === 'ref').length <= 1 && ps.some((p) => p.role !== 'ref'), 'one reference at most, and the video itself'),
     }), req)
     res.status(201).json(await montages.create(req.user.id, { styleSlug: b.styleId, parts: b.parts, channel: b.channel, title: b.title }))
   }))

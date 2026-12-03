@@ -10,7 +10,7 @@ test('podcast clips: pick the type, choose clips, price per clip, each clip read
   await expect(page.getByText('har klip uchun')).toBeVisible()
   await page.getByRole('button', { name: 'Video yuklash' }).click()
   await expect(page.getByText('MP4 yoki MOV · 90 daqiqagacha')).toBeVisible()
-  await page.locator('input[type=file]').setInputFiles('.tmp/podcast.mp4')
+  await page.locator('input[type=file]:not([data-ref])').setInputFiles('.tmp/podcast.mp4')
   await expect(page.getByRole('heading', { name: 'Topilgan kliplar' })).toBeVisible({ timeout: 90_000 })
   const id = page.url().split('/').pop()
   await a11y('S06 podcast')

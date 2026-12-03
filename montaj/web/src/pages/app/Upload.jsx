@@ -2,7 +2,7 @@
 import { useParams, useNavigate } from 'react-router'
 import { useState, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Lightbulb, X, Film } from 'lucide-react'
+import { Lightbulb, X, Film, Sparkles } from 'lucide-react'
 import * as RadioGroup from '@radix-ui/react-radio-group'
 import * as api from '../../data/api.js'
 import { qk, useStyles } from '../../data/queries.js'
@@ -38,6 +38,7 @@ export default function Upload() {
   const [fileName, setFileName] = useState()
   const [mode, setMode] = useState('single') // 'single' | 'parts' (reels only)
   const [parts, setParts] = useState({}) // role -> { file, sec }
+  const [refFile, setRefFile] = useState(null) // optional reference reel: we copy its caption look and pace
   const abortRef = useRef(null)
   const t = useT()
   const max = MAX_SEC[type] ?? MAX_SEC.reels
@@ -52,6 +53,7 @@ export default function Upload() {
 
   /** list = [{ file, role }] in play order */
   async function start(list) {
+    if (refFile) list = [...list, { file: refFile, role: 'ref' }]
     let m
     const ctrl = new AbortController(); abortRef.current = ctrl
     try {
@@ -80,6 +82,16 @@ export default function Upload() {
     await start([{ file, role: 'main' }])
   }
 
+  async function onRef(file) {
+    setError(undefined)
+    if (!file) return setRefFile(null)
+    try {
+      const sec = await check(file)
+      if (sec && sec > 180) return setError(t("Namuna video 3 daqiqagacha bo'lsin."))
+      setRefFile(file)
+    } catch (msg) { setError(msg) }
+  }
+
   async function onPart(role, file) {
     setError(undefined)
     if (!file) return setParts(({ [role]: _, ...rest }) => rest)
@@ -101,6 +113,20 @@ export default function Upload() {
             <RadioGroup.Item key={v} value={v} className="rounded-pill px-4 py-1.5 text-sm font-semibold text-text-muted data-[state=checked]:bg-bg data-[state=checked]:text-text data-[state=checked]:shadow-card">{l}</RadioGroup.Item>
           ))}
         </RadioGroup.Root>
+      )}
+      {state === 'empty' && type !== 'podcast' && (
+        <div className="mb-4 flex items-center gap-3 rounded-lg border border-dashed border-border p-3">
+          <Sparkles className="size-5 shrink-0 text-primary" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">{t('Namuna video')} <span className="font-normal text-text-muted">· {t('ixtiyoriy')}</span></p>
+            <p className="truncate text-sm text-text-muted">{refFile ? refFile.name : t("Yoqqan reelsingizni qo'shing: subtitr joyi, rangi va montaj tempini shundan olamiz.")}</p>
+          </div>
+          {refFile
+            ? <button type="button" className="rounded-sm p-1 text-text-muted hover:bg-surface-2" aria-label={t('Namunani olib tashlash')} onClick={() => onRef(null)}><X className="size-4" /></button>
+            : <label className="cursor-pointer rounded-md bg-surface-2 px-3 py-1.5 text-sm font-semibold hover:bg-border">
+                {t('Tanlash')}<input type="file" accept="video/mp4,video/quicktime" className="sr-only" data-ref aria-label={t('Namuna video')} onChange={(e) => onRef(e.target.files?.[0])} />
+              </label>}
+        </div>
       )}
       {mode === 'parts' && state === 'empty' ? (
         <section aria-labelledby="parts-h" className="space-y-3">

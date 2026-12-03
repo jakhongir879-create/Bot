@@ -260,3 +260,28 @@ test('podcast: suggested clips, pay per selected clip, each clip rendered as its
   }
   assert.equal((await c.get(`/montages/${id}/download?clip=2`)).status, 404)
 })
+
+test('reference reel: its caption look is read and applied, the user can still change it', { timeout: 240_000 }, async () => {
+  const { renderStyle } = await import('../src/render/ffmpeg.js')
+  const dir = mkdtempSync(path.join(tmpdir(), 'mt-ref-'))
+  const ref = path.join(dir, 'ref.mp4') // a "reel someone liked": yellow captions at the top
+  const words = 'Bugun sizga oddiy bir xato haqida gapiraman uni ko\'p odam qiladi'.split(' ')
+  await renderStyle({ src: video, out: ref, workdir: dir, aspect: '9:16', style: { slug: 'sof', config: { cuts: false, denoise: false } },
+    segments: [{ start_ms: 200, end_ms: 7800, text: words.join(' '), words: words.map((w, i) => ({ w, s: 200 + i * 700, e: 200 + i * 700 + 600 })) }],
+    caption: { look: 'sariq', pos: 'tepa', size: 'm', on: true } })
+  const c = await login(9201); await buy(c)
+  const main = readFileSync(video), refBytes = readFileSync(ref)
+  const m = await c.post('/montages', { styleId: 'sof', parts: [{ mime: 'video/mp4', size: main.length, name: 'men.mp4' }, { role: 'ref', mime: 'video/mp4', size: refBytes.length, name: 'namuna.mp4' }] })
+  assert.equal(m.status, 201, JSON.stringify(m.body))
+  await fetch(m.body.uploads[0].url, { method: 'PUT', body: main })
+  await fetch(m.body.uploads[1].url, { method: 'PUT', body: refBytes })
+  await c.post(`/montages/${m.body.id}/uploaded`)
+  await transcribeJob({ montageId: m.body.id })
+  const m1 = (await c.get(`/montages/${m.body.id}`)).body
+  assert.equal(m1.status, 'awaiting_approval')
+  assert.deepEqual(m1.reference.captions, { on: true, pos: 'tepa', look: 'sariq' })
+  assert.deepEqual(m1.caption, { look: 'sariq', pos: 'tepa', size: 'm', on: true })
+  assert.ok(m1.durationMs < 9000, 'the reference is not glued onto the video')
+  const two = await c.post('/montages', { styleId: 'sof', parts: [{ role: 'ref', mime: 'video/mp4', size: 10 }] })
+  assert.equal(two.status, 400) // a reference alone is not a montage
+})
