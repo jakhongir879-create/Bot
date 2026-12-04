@@ -222,19 +222,28 @@ export async function renderStyle({ src, segments, style, aspect, out, workdir, 
     let idx = 1 + (musicPath ? 1 : 0)
     shown.forEach((c, k) => {
       args.push('-loop', '1', '-t', sec(total), '-i', path.join(ICON_DIR, `${ICONS.includes(c.icon) ? c.icon : 'sparkles'}.png`))
-      f.push(`[${idx}:v]scale=${I}:${I},format=rgba[ic${k}]`, `[card${k}][ic${k}]overlay=(W-w)/2:${iy}:enable='between(t,${sec(c.a)},${sec(c.b)})'[card${k + 1}]`)
+      // the icon pops in (80 -> 106 -> 100 %) and rises 36 px in its first 0.2-0.34 s, like the reference reel
+      const a = sec(c.a), pop = `if(lt(t-${a},0.2),0.8+1.3*(t-${a}),if(lt(t-${a},0.34),1.06-0.43*(t-${a}-0.2),1))`
+      f.push(`[${idx}:v]format=rgba,scale=w='trunc(${I}*${pop}/2)*2':h='trunc(${I}*${pop}/2)*2':eval=frame[ic${k}]`,
+        `[card${k}][ic${k}]overlay=x='(W-w)/2':y='${iy}+(${I}-h)/2+36*max(0,1-(t-${a})/0.2)':enable='between(t,${a},${sec(c.b)})'[card${k + 1}]`)
       idx++
     })
     f.push(`[vmain][card${shown.length}]overlay=0:0:enable='${shown.map((c) => `between(t,${sec(c.a)},${sec(c.b)})`).join('+')}'[vcard]`)
     const cardsAss = `${workdir}/cards.ass`
     const ty = iy + I + Math.round(H * 0.03)
-    const ev = (c, st, text, y) => `Dialogue: 0,${assTime(c.a)},${assTime(c.b)},${st},,0,0,0,,{\\pos(${W / 2},${y})\\fad(150,150)}${esc(forScript(text, script))}`
+    // label pops like the icon, the headline rises 36 px a beat later; both fade out
+    const ev = (c, st, text, y) => st === 'Label'
+      ? `Dialogue: 0,${assTime(c.a + 80)},${assTime(c.b)},Label,,0,0,0,,{\\move(${W / 2},${y + 36},${W / 2},${y},0,200)\\fad(120,150)\\fscx80\\fscy80\\t(0,200,\\fscx106\\fscy106)\\t(200,340,\\fscx100\\fscy100)}${esc(forScript(text, script))}`
+      : `Dialogue: 0,${assTime(c.a + 180)},${assTime(c.b)},Head,,0,0,0,,{\\move(${W / 2},${y + 36},${W / 2},${y},0,200)\\fad(200,150)}${esc(forScript(text, script))}`
+    // the closing "subscribe" button of the reference, over the last 2 s
+    const sub = `Dialogue: 1,${assTime(Math.max(0, total - 2000))},${assTime(total)},Sub,,0,0,0,,{\\pos(${W / 2},${Math.round(H * 0.2)})\\fad(150,0)\\fscx80\\fscy80\\t(0,200,\\fscx106\\fscy106)\\t(200,340,\\fscx100\\fscy100)}${esc(forScript("Obuna bo'ling", script))}`
     await writeFile(cardsAss, ['[Script Info]', 'ScriptType: v4.00+', `PlayResX: ${W}`, `PlayResY: ${H}`, 'WrapStyle: 0', 'ScaledBorderAndShadow: yes', '', '[V4+ Styles]',
       'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
       `Style: Label,Inter,${Math.round(W * 0.046)},&H00141414,&H00141414,&H003BD4FF,&H003BD4FF,-1,0,0,0,100,100,0,0,3,${Math.round(W * 0.012)},0,8,90,90,0,1`,
       `Style: Head,Inter,${Math.round(W * 0.062)},&H00141414,&H00141414,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,8,110,110,0,1`,
+      `Style: Sub,Inter,${Math.round(W * 0.042)},&H00FFFFFF,&H00FFFFFF,&H00E0892B,&H00E0892B,-1,0,0,0,100,100,0,0,3,${Math.round(W * 0.02)},0,5,90,90,0,1`,
       '', '[Events]', 'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
-      ...shown.flatMap((c) => [ev(c, 'Label', c.label, ty), ev(c, 'Head', c.headline, ty + Math.round(W * 0.09))]), ''].join('\n'))
+      ...shown.flatMap((c) => [ev(c, 'Label', c.label, ty), ev(c, 'Head', c.headline, ty + Math.round(W * 0.09))]), sub, ''].join('\n'))
     f.push(`[vcard]ass=${cardsAss.replace(/:/g, '\\:')}[vtext]`)
     vin = 'vtext'
   }
