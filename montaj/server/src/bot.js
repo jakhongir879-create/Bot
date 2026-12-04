@@ -1,5 +1,5 @@
 // Telegram bot: entry point + the core loop in chat for small videos.
-import { Bot, InlineKeyboard, webhookCallback } from 'grammy'
+import { Bot, InlineKeyboard, InputFile, webhookCallback } from 'grammy'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -9,6 +9,7 @@ import * as credits from './services/credits.js'
 import * as users from './services/users.js'
 import * as montages from './services/montages.js'
 import * as posts from './services/posts.js'
+import * as ideas from './services/ideas.js'
 import { storage } from './storage/index.js'
 import { enqueue } from './queue.js'
 import { tr } from './i18n.js'
@@ -19,6 +20,7 @@ const BOT_DOWNLOAD_MAX = 20 * 1024 * 1024 // Bot API getFile limit
 const appUrl = (p = '/app') => `${config.WEB_ORIGIN}${p}`
 const pending = new Map() // telegram user id -> {fileId, mime, size, name} (single instance; fine for the MVP)
 const refs = new Map()    // telegram user id -> reference reel {fileId, mime, size}, used by the next montage
+const CAROUSEL_CAPTION = /^\s*#?(carousel|karusel|карусель)/iu
 const REF_CAPTION = /^\s*#?(namuna|намуна|образец|reference)(?![\p{L}])/iu
 
 export function createBot() {
@@ -38,6 +40,76 @@ export function createBot() {
     const u = await me(ctx)
     const p = await users.publicMe(u)
     await ctx.reply(tr(u.language, 'Balans: {n} ⚡', { n: p.balance }), { reply_markup: new InlineKeyboard().webApp(tr(u.language, "To'ldirish"), appUrl('/app/balans')) })
+  })
+
+  // ---- carousel from a liked post: photos captioned "carousel" (an album or single screenshots) ----------------
+  const albums = new Map() // media_group_id -> { ctx, fileIds, caption, timer }: Telegram sends an album as separate messages
+  async function fileBase64(fileId) {
+    const f = await bot.api.getFile(fileId)
+    const r = await fetch(`https://api.telegram.org/file/bot${config.TELEGRAM_BOT_TOKEN}/${f.file_path}`)
+    if (!r.ok) throw new Error(`telegram file ${r.status}`)
+    return Buffer.from(await r.arrayBuffer()).toString('base64')
+  }
+  async function carouselFromPhotos(ctx, fileIds, caption) {
+    const u = await me(ctx)
+    const t = (k, v) => tr(u.language, k, v)
+    if (!CAROUSEL_CAPTION.test(caption)) {
+      return ctx.reply(t("Yoqqan carousel'dan o'zingizniki kerakmi? Skrinshotlarni «carousel» izohi bilan yuboring: biznesingizga moslab, slaydlarni chizib beraman."))
+    }
+    if (!(await ideas.getProfile(u.id)).niche.trim()) {
+      return ctx.reply(t("Avval biznesingiz haqida yozing: SMM → Sozlamalar."), { reply_markup: new InlineKeyboard().webApp(t("📱 SMM bo'limi"), appUrl('/app/smm?tab=settings')) })
+    }
+    const wait = await ctx.reply(t("⏳ Namunani o'qiyapman va biznesingizga moslab yozyapman, bir daqiqagacha…"))
+    const dir = await mkdtemp(path.join(tmpdir(), 'tgcar-'))
+    try {
+      const images = await Promise.all(fileIds.slice(0, 10).map(async (id) => ({ media_type: 'image/jpeg', data: await fileBase64(id) })))
+      const idea = await ideas.fromReference(u.id, { images, notes: caption.replace(CAROUSEL_CAPTION, '').trim(), lang: u.language === 'ru' ? 'ru' : 'uz' })
+      const post = await ideas.toCarousel(u.id, idea.id)
+      const row = await one('select media, caption from posts where id=$1', [post.id])
+      const files = []
+      for (const [i, m] of row.media.entries()) { const f = path.join(dir, `s${i}.jpg`); await storage.download(m.key, f); files.push(f) }
+      await ctx.replyWithMediaGroup(files.map((f) => ({ type: 'photo', media: new InputFile(f) })))
+      const note = idea.source_note ? `\n\n${t('Manba')}: ${idea.source_note}` : ''
+      await ctx.reply(`${row.caption.slice(0, 900)}${note}`.slice(0, 4000), { reply_markup: new InlineKeyboard()
+        .text(t("✅ Jadval bo'yicha"), `pa:${post.id}:slot`).text(t('🚀 Hozir'), `pa:${post.id}:now`).text('❌', `px:${post.id}`).row()
+        .webApp(t("✏️ Matnni o'zgartirish"), appUrl(`/app/smm?post=${post.id}`)) })
+      await ctx.api.deleteMessage(ctx.chat.id, wait.message_id).catch(() => {})
+    } catch (e) {
+      await ctx.reply(`❗️ ${t(e.status ? e.message : "Xato yuz berdi, qayta urinib ko'ring.")}`)
+      if (!e.status) console.error('[bot] carousel', e)
+    } finally { await rm(dir, { recursive: true, force: true }) }
+  }
+  bot.on('message:photo', async (ctx) => {
+    const sizes = ctx.message.photo
+    const best = (sizes.filter((p) => p.width <= 1280).at(-1) ?? sizes.at(-1)).file_id
+    const g = ctx.message.media_group_id
+    if (!g) return carouselFromPhotos(ctx, [best], ctx.message.caption ?? '')
+    let a = albums.get(g)
+    if (!a) { a = { ctx, fileIds: [], caption: '' }; albums.set(g, a) }
+    a.fileIds.push(best)
+    if (ctx.message.caption) a.caption = ctx.message.caption
+    clearTimeout(a.timer)
+    a.timer = setTimeout(() => { albums.delete(g); carouselFromPhotos(a.ctx, a.fileIds, a.caption).catch((e) => console.error('[bot] album', e)) },
+      Number(process.env.BOT_ALBUM_WAIT_MS ?? 2500))
+  })
+  bot.callbackQuery(/^pa:([0-9a-f-]{36}):(slot|now)$/, async (ctx) => {
+    const u = await me(ctx)
+    const t = (k, v) => tr(u.language, k, v)
+    try {
+      if (!(await posts.account(u.id)).connected) {
+        await ctx.answerCallbackQuery()
+        return ctx.reply(t('Avval Instagram akkauntini ulang: SMM bo\'limi → «Ulash».'), { reply_markup: new InlineKeyboard().webApp(t("📱 SMM bo'limi"), appUrl('/app/smm?tab=settings')) })
+      }
+      const p = await posts.approve(u.id, ctx.match[1], ctx.match[2])
+      await ctx.answerCallbackQuery({ text: t("Navbatga qo'shildi") })
+      await ctx.editMessageReplyMarkup({ reply_markup: undefined }).catch(() => {})
+      await ctx.reply(t("📲 Instagram navbatida: {when}. Matnini SMM bo'limida o'zgartirsangiz bo'ladi.", { when: new Date(p.scheduled_at).toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent', dateStyle: 'short', timeStyle: 'short' }) }))
+    } catch (e) { await ctx.answerCallbackQuery({ text: tr(u.language, e.status ? e.message : 'Xato'), show_alert: true }) }
+  })
+  bot.callbackQuery(/^px:([0-9a-f-]{36})$/, async (ctx) => {
+    const u = await me(ctx)
+    try { await posts.cancel(u.id, ctx.match[1]); await ctx.answerCallbackQuery({ text: tr(u.language, 'Bekor qilindi') }); await ctx.editMessageReplyMarkup({ reply_markup: undefined }).catch(() => {}) }
+    catch (e) { await ctx.answerCallbackQuery({ text: tr(u.language, e.status ? e.message : 'Xato'), show_alert: true }) }
   })
 
   bot.on(['message:video', 'message:document', 'message:voice'], async (ctx) => {

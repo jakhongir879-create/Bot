@@ -13,6 +13,7 @@ before(async () => {
   sent = []
   bot.api.config.use(async (_prev, method, payload) => {
     sent.push({ method, payload })
+    if (method === 'getFile' && String(payload.file_id).startsWith('ph')) return { ok: true, result: { file_id: payload.file_id, file_unique_id: 'u', file_path: `photos/${payload.file_id}.jpg` } }
     if (method === 'getFile') return { ok: false, error_code: 400, description: 'Bad Request: file is temporarily unavailable' }
     return { ok: true, result: method === 'sendMessage' ? { message_id: 1 } : true }
   })
@@ -201,4 +202,39 @@ test('done video: the 📲 Instagram button queues a post at the next slot, or a
   assert.equal(p.length, 1); assert.equal(p[0].status, 'scheduled')
   await bot.handleUpdate(cb(`ig:${m.id}`)) // a second tap does not add a second post
   assert.equal((await pool.query(`select count(*)::int n from posts where montage_id=$1`, [m.id])).rows[0].n, 1)
+})
+
+
+test('carousel in the bot: screenshots captioned «carousel» -> adapted slides sent as an album -> one tap to the queue', async () => {
+  const realFetch = globalThis.fetch
+  globalThis.fetch = async (url, o) => (String(url).includes('/file/bot') ? new Response(Buffer.from([0xff, 0xd8, 0xff, 0xd9])) : realFetch(url, o))
+  try {
+    const u = (await pool.query('select id from users where telegram_id=777')).rows[0]
+    const photo = (id) => [{ file_id: `${id}s`, file_unique_id: 'a', width: 320, height: 400 }, { file_id: id, file_unique_id: 'b', width: 1080, height: 1350 }]
+    sent.length = 0
+    await bot.handleUpdate(msg({ photo: photo('ph1') }))
+    assert.match(last('sendMessage').text, /«carousel» izohi bilan/)
+    await bot.handleUpdate(msg({ photo: photo('ph1'), caption: 'carousel' }))
+    assert.match(last('sendMessage').text, /Avval biznesingiz haqida/)
+    const ideasSvc = await import('../src/services/ideas.js')
+    await ideasSvc.setProfile(u.id, { niche: 'Telegram bot xizmati', audience: '', tone: '', offer: 'Direktga BOT deb yozing', autopilot: false })
+    // an album: two messages with one media_group_id, the caption on the first
+    process.env.BOT_ALBUM_WAIT_MS = '30'
+    await bot.handleUpdate(msg({ photo: photo('ph2'), caption: 'carousel shu formatda', media_group_id: 'g1' }))
+    await bot.handleUpdate(msg({ photo: photo('ph3'), media_group_id: 'g1' }))
+    for (let i = 0; i < 100 && !sent.some((x) => x.method === 'sendMediaGroup'); i++) await new Promise((r) => setTimeout(r, 50))
+    for (let i = 0; i < 100 && !sent.some((x) => x.method === 'sendMessage' && x.payload.reply_markup?.inline_keyboard?.[0]?.[0]?.callback_data?.startsWith('pa:')); i++) await new Promise((r) => setTimeout(r, 50))
+    const album = last('sendMediaGroup')
+    assert.ok(album && album.media.length >= 4, 'slides sent as an album')
+    const ask = [...sent].reverse().find((x) => x.method === 'sendMessage' && x.payload.reply_markup?.inline_keyboard?.[0]?.[0]?.callback_data?.startsWith('pa:')).payload
+    assert.match(ask.text, /Manba: Namuna: 2 ta rasm/)
+    const postId = ask.reply_markup.inline_keyboard[0][0].callback_data.split(':')[1]
+    const p = (await pool.query('select kind, status, caption from posts where id=$1', [postId])).rows[0]
+    assert.equal(p.kind, 'carousel'); assert.equal(p.status, 'draft')
+    // Instagram is connected for 777 (earlier test): one tap queues it
+    await bot.handleUpdate(cb(`pa:${postId}:slot`))
+    assert.equal((await pool.query('select status from posts where id=$1', [postId])).rows[0].status, 'scheduled')
+    await bot.handleUpdate(cb(`px:${postId}`))
+    assert.equal((await pool.query('select status from posts where id=$1', [postId])).rows[0].status, 'cancelled')
+  } finally { globalThis.fetch = realFetch; delete process.env.BOT_ALBUM_WAIT_MS }
 })
