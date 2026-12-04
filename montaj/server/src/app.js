@@ -1,5 +1,5 @@
 import express from 'express'
-import { createHmac } from 'node:crypto'
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import helmet from 'helmet'
 import cookieParser from 'cookie-parser'
 import rateLimit from 'express-rate-limit'
@@ -197,16 +197,26 @@ export function createApp({ telegramWebhook } = {}) {
   }))
 
   // ---- SMM: Instagram account, post queue, weekly slots ------------------------------------
-  const igState = (userId) => { const t = Date.now().toString(36); return `${userId}.${t}.${createHmac('sha256', config.JWT_SECRET).update(`ig:${userId}.${t}`).digest('base64url')}` }
-  const igUser = (state) => {
-    const [u, t, sig] = String(state ?? '').split('.')
-    const ok = u && t && sig === createHmac('sha256', config.JWT_SECRET).update(`ig:${u}.${t}`).digest('base64url') && Date.now() - parseInt(t, 36) < 15 * 60_000
-    return ok ? u : null
+  // OAuth state = userId.time.nonce.hmac; the nonce also sits in an httpOnly cookie of the browser that started the
+  // connect, so a link made by someone else (their state, no cookie here) cannot attach this person's Instagram to them
+  const igSign = (u, t, n) => createHmac('sha256', config.JWT_SECRET).update(`ig:${u}.${t}.${n}`).digest()
+  const IG_COOKIE = 'ig_nonce'
+  const igCookieOpts = { httpOnly: true, sameSite: 'lax', secure: config.NODE_ENV === 'production', path: '/social/instagram', maxAge: 15 * 60_000 }
+  const igUser = (state, nonceCookie) => {
+    const [u, t, n, sig] = String(state ?? '').split('.')
+    if (!u || !t || !n || !sig || !nonceCookie || n !== nonceCookie || Date.now() - parseInt(t, 36) > 15 * 60_000) return null
+    const want = igSign(u, t, n), got = Buffer.from(sig, 'base64url')
+    return got.length === want.length && timingSafeEqual(got, want) ? u : null
   }
   app.get('/social/instagram', requireUser, ah(async (req, res) => res.json(await posts.account(req.user.id))))
-  app.post('/social/instagram/connect', requireUser, ah(async (req, res) => res.json({ url: instagram.authorizeUrl(igState(req.user.id)) })))
+  app.post('/social/instagram/connect', requireUser, ah(async (req, res) => {
+    const t = Date.now().toString(36), n = randomBytes(16).toString('base64url')
+    res.cookie(IG_COOKIE, n, igCookieOpts)
+    res.json({ url: instagram.authorizeUrl(`${req.user.id}.${t}.${n}.${igSign(req.user.id, t, n).toString('base64url')}`) })
+  }))
   app.get('/social/instagram/callback', ah(async (req, res) => {
-    const userId = igUser(req.query.state)
+    const userId = igUser(req.query.state, req.cookies?.[IG_COOKIE])
+    res.clearCookie(IG_COOKIE, { path: igCookieOpts.path }) // one use
     if (!userId || !req.query.code) return res.redirect(`${config.WEB_ORIGIN}/app/smm?ig=error`)
     try { await posts.saveAccount(userId, await instagram.exchange(String(req.query.code))); res.redirect(`${config.WEB_ORIGIN}/app/smm?ig=ok`) }
     catch (e) { console.error('[instagram] connect', e.message); res.redirect(`${config.WEB_ORIGIN}/app/smm?ig=error`) }

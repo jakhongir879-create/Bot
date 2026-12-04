@@ -38,20 +38,28 @@ export async function startServer() {
 
 /** A tiny cookie-keeping client. */
 export function client(base) {
-  let cookie = ''
-  const call = async (method, p, body, headers = {}) => {
+  const jar = new Map() // every cookie the server sets (session, OAuth nonce...)
+  const cookieHeader = () => [...jar].map(([k, v]) => `${k}=${v}`).join('; ')
+  const call = async (method, p, body, headers = {}, { redirect = 'follow' } = {}) => {
+    const cookie = cookieHeader()
     const r = await fetch(base + p, {
-      method, headers: { ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...(cookie ? { cookie } : {}), ...headers },
+      method, redirect, headers: { ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...(cookie ? { cookie } : {}), ...headers },
       body: body === undefined ? undefined : typeof body === 'string' || body instanceof Uint8Array ? body : JSON.stringify(body),
     })
-    const sc = r.headers.get('set-cookie')
-    if (sc) cookie = sc.split(';')[0]
+    for (const sc of r.headers.getSetCookie?.() ?? []) {
+      const [kv, ...attrs] = sc.split(';'), i = kv.indexOf('=')
+      const k = kv.slice(0, i).trim(), v = kv.slice(i + 1).trim()
+      if (!v || attrs.some((a) => /expires=thu, 01 jan 1970/i.test(a) || /max-age=0/i.test(a))) jar.delete(k); else jar.set(k, v)
+    }
+    if (redirect === 'manual') return { status: r.status, location: r.headers.get('location') }
     const ct = r.headers.get('content-type') ?? ''
     return { status: r.status, body: ct.includes('json') ? await r.json() : await r.text() }
   }
   return {
     get: (p, h) => call('GET', p, undefined, h), post: (p, b, h) => call('POST', p, b ?? {}, h), patch: (p, b) => call('PATCH', p, b),
     del: (p, b) => call('DELETE', p, b ?? {}), raw: call,
+    /** GET without following redirects: { status, location } */
+    visit: (p) => call('GET', p, undefined, {}, { redirect: 'manual' }),
   }
 }
 

@@ -210,6 +210,7 @@ export async function notifyJob({ montageId, paymentId, kind, text, userId, draf
 export async function expireCreditsJob() { await tx((c) => credits.expireLots(c)) }
 
 export async function cleanupFilesJob() {
+  await cleanupPostMediaJob()
   const rows = (await q(`select m.id, m.output_key, m.srt_key, m.edit_plan->>'source_key' as source_key, m.edit_plan->'outputs' as outputs, m.status,
                                 array(select file_key from montage_parts p where p.montage_id=m.id) as parts
                          from montages m
@@ -224,6 +225,16 @@ export async function cleanupFilesJob() {
     const keys = [...new Set([r.output_key, r.srt_key, ...clipKeys, ...(shared ? [] : [r.source_key, ...r.parts])])].filter(Boolean)
     await Promise.allSettled(keys.map((k) => storage.remove(k)))
     await q(`update montages set status = case when status='done' then 'expired' else status end, output_key=null, srt_key=null, edit_plan = edit_plan - 'outputs' where id=$1`, [r.id])
+  }
+}
+
+/** Carousel slides of posts that are finished with (published, cancelled or failed 30+ days ago) are removed. */
+export async function cleanupPostMediaJob() {
+  const rows = (await q(`select id, media from posts where kind='carousel' and status in ('published','cancelled','failed')
+                         and updated_at < now() - interval '30 days' and media <> '[]'::jsonb limit 500`)).rows
+  for (const r of rows) {
+    await Promise.allSettled(r.media.map((m) => storage.remove(m.key)))
+    await q(`update posts set media='[]'::jsonb where id=$1`, [r.id])
   }
 }
 

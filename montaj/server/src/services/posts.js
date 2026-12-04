@@ -41,7 +41,8 @@ export async function setSlots(userId, slots) {
   })
   return getSlots(userId)
 }
-/** The next weekly slot after `after` that no other scheduled post of this user takes; null when no slots are set. */
+/** The next weekly slot after `after` that no other scheduled post of this user takes; null when no slots are set.
+ * Every slot of the coming year taken: throws (never falls back to "now"). */
 export async function nextFreeSlot(userId, after = new Date(Date.now() + 5 * 60_000), c = { query: q }) {
   const slots = (await c.query('select dow, minute from post_slots where user_id=$1 order by dow, minute', [userId])).rows
   if (!slots.length) return null
@@ -49,7 +50,7 @@ export async function nextFreeSlot(userId, after = new Date(Date.now() + 5 * 60_
     .rows.map((r) => Math.floor(new Date(r.scheduled_at).getTime() / 60_000)))
   const local = new Date(after.getTime() + TZ_MIN * 60_000) // shift so getUTC* reads Tashkent wall time
   const day0 = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate())
-  for (let d = 0; d < 7 * 8; d++) {
+  for (let d = 0; d < 7 * 53; d++) {
     const dayStart = day0 + d * 86_400_000, dow = new Date(dayStart).getUTCDay()
     for (const s of slots) {
       if (s.dow !== dow) continue
@@ -58,7 +59,7 @@ export async function nextFreeSlot(userId, after = new Date(Date.now() + 5 * 60_
       return new Date(at)
     }
   }
-  return null
+  throw conflict('no_slot', 'Jadvaldagi barcha vaqtlar band: yangi vaqt qo\'shing yoki «Hozir chiqarish»ni tanlang')
 }
 
 /* ---- posts ----------------------------------------------------------------------------- */
@@ -79,9 +80,12 @@ export async function fromMontage(userId, montageId, { clip = null, caption } = 
   const m = await one(`select m.id, m.status, m.output_key, m.edit_plan from montages m where m.id=$1 and m.user_id=$2`, [montageId, userId])
   if (!m) throw notFound('Montaj topilmadi')
   if (m.status !== 'done') throw conflict('state', 'Video hali tayyor emas')
-  const key = clip === null ? m.output_key : m.edit_plan?.outputs?.[clip]?.key
+  // a podcast's "whole video" is its first ready clip: store it with its index so web and bot see one post
+  const outputs = m.edit_plan?.outputs
+  if (clip === null && outputs && Object.keys(outputs).length) clip = Math.min(...Object.keys(outputs).map(Number))
+  const key = clip === null ? m.output_key : outputs?.[clip]?.key
   if (!key) throw notFound('Bunday klip yo\'q')
-  const existing = await one(`select * from posts where user_id=$1 and montage_id=$2 and clip is not distinct from $3 and status in ('draft','scheduled','publishing','published') order by created_at desc limit 1`, [userId, montageId, clip])
+  const existing = await one(`select * from posts where user_id=$1 and montage_id=$2 and clip is not distinct from $3 and status <> 'cancelled' order by created_at desc limit 1`, [userId, montageId, clip])
   if (existing) return existing // one post per video: tapping twice does not post twice
   const title = (m.edit_plan?.title ?? '').replace(/ \(qayta\)$/, '')
   return one(`insert into posts (user_id, kind, montage_id, clip, caption, media) values ($1,'reel',$2,$3,$4,$5) returning *`,
@@ -123,6 +127,7 @@ export async function approve(userId, id, when = 'slot') {
   await owned(userId, id) // someone else's post reads as missing, before anything else
   if (!(await account(userId)).connected) throw conflict('no_instagram', 'Avval Instagram akkauntini ulang')
   return tx(async (c) => {
+    await c.query('select pg_advisory_xact_lock(hashtext($1))', [`slots:${userId}`]) // two approvals never take the same slot
     const p = (await c.query('select * from posts where id=$1 and user_id=$2 for update', [id, userId])).rows[0]
     if (!p) throw notFound('Post topilmadi')
     if (!['draft', 'failed'].includes(p.status)) return p
@@ -132,7 +137,10 @@ export async function approve(userId, id, when = 'slot') {
       at = new Date(when)
       if (Number.isNaN(at.getTime()) || at < new Date(Date.now() - 60_000)) throw bad('bad_time', 'Vaqt noto\'g\'ri')
     }
-    return (await c.query(`update posts set status='scheduled', scheduled_at=$3, error=null, attempts=0, updated_at=now() where id=$1 and user_id=$2 returning *`, [id, userId, at])).rows[0]
+    // the montage's video must outlive the slot (montages are cleaned up 7 days after they finish)
+    if (p.montage_id) await c.query(`update montages set expires_at = greatest(expires_at, $2::timestamptz + interval '2 days') where id=$1`, [p.montage_id, at])
+    return (await c.query(`update posts set status='scheduled', scheduled_at=$3, error=null, attempts=0, ig_container_id=null, publish_requested_at=null, updated_at=now()
+                           where id=$1 and user_id=$2 returning *`, [id, userId, at])).rows[0]
   })
 }
 
@@ -144,29 +152,61 @@ export async function cancel(userId, id) {
 
 /* ---- publishing (job) ------------------------------------------------------------------ */
 const MAX_ATTEMPTS = 3
-/** Publishes due posts, one at a time per post (row claimed with skip locked). Returns how many it tried. */
+const markPublished = (id, r = {}) => q(`update posts set status='published', published_at=now(), ig_media_id=coalesce($2, ig_media_id), permalink=coalesce($3, permalink),
+                                         error=null, updated_at=now() where id=$1`, [id, r.mediaId ?? null, r.permalink ?? null])
+const UNSURE = 'Instagram javob bermadi: post chiqqan bo\'lishi mumkin. Instagramda tekshiring; chiqmagan bo\'lsa, qayta tasdiqlang.'
+
+/**
+ * Publishes due posts (each row claimed with skip locked). Before media_publish the post records its container and
+ * publish_requested_at: once that is set, a failure is never retried blindly (Instagram may have posted it);
+ * the container status decides, otherwise the post is marked failed with a "check Instagram" note.
+ */
 export async function publishDue({ limit = 10 } = {}) {
+  await sweepStuck()
   const due = (await q(`update posts set status='publishing', attempts=attempts+1, updated_at=now()
                         where id in (select id from posts where status='scheduled' and scheduled_at <= now() order by scheduled_at limit $1 for update skip locked)
                         returning *`, [limit])).rows
   for (const p of due) {
+    let requested = false, acc = null, token = null
     try {
-      const acc = await one('select * from ig_accounts where user_id=$1', [p.user_id])
+      acc = await one('select * from ig_accounts where user_id=$1', [p.user_id])
       if (!acc) throw Object.assign(new Error('Instagram akkaunti ulanmagan'), { final: true })
-      const token = open(acc.token_enc)
+      token = open(acc.token_enc)
       const urls = await Promise.all(p.media.map((m) => storage.getUrl(m.key)))
-      const r = p.kind === 'reel'
-        ? await instagram.publishReel({ igUserId: acc.ig_user_id, token, videoUrl: urls[0], caption: p.caption })
-        : await instagram.publishCarousel({ igUserId: acc.ig_user_id, token, imageUrls: urls, caption: p.caption })
-      await q(`update posts set status='published', published_at=now(), ig_media_id=$2, permalink=$3, error=null, updated_at=now() where id=$1`, [p.id, r.mediaId, r.permalink ?? null])
+      const hooks = {
+        onContainer: (cid) => q(`update posts set ig_container_id=$2, updated_at=now() where id=$1`, [p.id, cid]),
+        beforePublish: async () => { requested = true; await q(`update posts set publish_requested_at=now(), updated_at=now() where id=$1`, [p.id]) },
+      }
+      const args = { igUserId: acc.ig_user_id, token, caption: p.caption, containerId: p.ig_container_id ?? undefined, hooks }
+      const r = p.kind === 'reel' ? await instagram.publishReel({ ...args, videoUrl: urls[0] }) : await instagram.publishCarousel({ ...args, imageUrls: urls })
+      await markPublished(p.id, r)
     } catch (e) {
+      if (requested) { // media_publish was sent: find out instead of posting again
+        const cur = await one('select ig_container_id from posts where id=$1', [p.id])
+        const st = cur?.ig_container_id ? await instagram.containerStatus(cur.ig_container_id, token).catch(() => null) : null
+        if (st === 'PUBLISHED') { await markPublished(p.id); continue }
+        await q(`update posts set status='failed', error=$2, updated_at=now() where id=$1`, [p.id, UNSURE])
+        continue
+      }
       const final = e.final || p.attempts >= MAX_ATTEMPTS
-      // retry later (10 min) unless it keeps failing; a failed post can be edited and approved again
-      await q(`update posts set status=$2, error=$3, scheduled_at = case when $2='scheduled' then now() + interval '10 minutes' else scheduled_at end, updated_at=now() where id=$1`,
+      await q(`update posts set status=$2, error=$3, ig_container_id=null, scheduled_at = case when $2='scheduled' then now() + interval '10 minutes' else scheduled_at end, updated_at=now() where id=$1`,
         [p.id, final ? 'failed' : 'scheduled', String(e.message).slice(0, 500)])
     }
   }
   return due.length
+}
+
+/** Posts left in 'publishing' by a crash (30 min+): published if Instagram says so, otherwise back to the queue or failed. */
+export async function sweepStuck() {
+  const stuck = (await q(`select p.*, a.token_enc from posts p left join ig_accounts a on a.user_id=p.user_id
+                          where p.status='publishing' and p.updated_at < now() - interval '30 minutes' for update of p skip locked`)).rows
+  for (const p of stuck) {
+    const st = p.ig_container_id && p.token_enc ? await instagram.containerStatus(p.ig_container_id, open(p.token_enc)).catch(() => null) : null
+    if (st === 'PUBLISHED') { await markPublished(p.id); continue }
+    if (p.publish_requested_at) { await q(`update posts set status='failed', error=$2, updated_at=now() where id=$1`, [p.id, UNSURE]); continue }
+    // never reached media_publish: safe to try again (the same container is reused if it is still valid)
+    await q(`update posts set status=$2, error='Chiqarish uzilib qoldi', ig_container_id=null, scheduled_at=now(), updated_at=now() where id=$1`, [p.id, p.attempts >= MAX_ATTEMPTS ? 'failed' : 'scheduled'])
+  }
 }
 
 /** Keeps 60-day tokens alive: refresh those expiring within 10 days. */

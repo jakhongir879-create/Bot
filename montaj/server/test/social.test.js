@@ -23,6 +23,12 @@ async function doneMontage(userId) {
     select $1, id, 'web', 'done', $2, '{"title":"Kechki ofis"}' from styles where slug='sof' returning id`, [userId, key])).rows[0].id
 }
 const uid = async (tg) => (await pool.query('select id from users where telegram_id=$1', [tg])).rows[0].id
+/** The OAuth round trip in the same "browser" (the client's cookie jar carries the nonce). */
+async function connect(c) {
+  const { url } = (await c.post('/social/instagram/connect')).body
+  const u = new URL(url)
+  return c.visit(`${u.pathname}${u.search}`)
+}
 
 test('instagram: connect through OAuth state, one-tap publish now, published with a link', async () => {
   const c = await login(7001)
@@ -31,13 +37,17 @@ test('instagram: connect through OAuth state, one-tap publish now, published wit
   const p = (await c.post('/posts', { montageId: m, caption: 'Birinchi post #test' })).body
   assert.equal(p.status, 'draft'); assert.equal(p.kind, 'reel')
   assert.equal((await c.post(`/posts/${p.id}/approve`, { when: 'now' })).body.error, 'no_instagram')
-  // connect: the authorize URL carries a signed state; the callback stores the account and goes back to the app
+  // connect: the authorize URL carries a signed state bound to a one-time nonce cookie of this browser
   const { url } = (await c.post('/social/instagram/connect')).body
   const state = new URL(url).searchParams.get('state')
-  const bad = await fetch(`${srv.base}/social/instagram/callback?code=fake&state=${encodeURIComponent(state.replace(/.$/, 'x'))}`, { redirect: 'manual' })
-  assert.match(bad.headers.get('location'), /ig=error/)
-  const cb = await fetch(`${srv.base}/social/instagram/callback?code=fake&state=${encodeURIComponent(state)}`, { redirect: 'manual' })
-  assert.match(cb.headers.get('location'), /\/app\/smm\?ig=ok/)
+  // the same link opened in another browser (no nonce cookie) is refused: nobody can attach someone else's Instagram
+  const stranger = client(srv.base)
+  assert.match((await stranger.visit(`/social/instagram/callback?code=fake&state=${encodeURIComponent(state)}`)).location, /ig=error/)
+  assert.match((await c.visit(`/social/instagram/callback?code=fake&state=${encodeURIComponent(state.replace(/.$/, 'x'))}`)).location, /ig=error/)
+  const again = (await c.post('/social/instagram/connect')).body.url // the failed try used up the nonce: start again
+  const cb = await c.visit(new URL(again).pathname + new URL(again).search)
+  assert.match(cb.location, /\/app\/smm\?ig=ok/)
+  assert.match((await c.visit(new URL(again).pathname + new URL(again).search)).location, /ig=error/) // one use only
   const acc = (await c.get('/social/instagram')).body
   assert.equal(acc.connected, true); assert.equal(acc.username, 'sinov_sahifa')
   const tok = (await pool.query('select token_enc from ig_accounts limit 1')).rows[0].token_enc
@@ -67,9 +77,7 @@ test('cycles: weekly slots in Tashkent time, each approved post takes the next f
   const after = new Date('2026-12-07T10:00:00Z') // a Monday, 15:00 in Tashkent
   assert.equal((await nextFreeSlot(u, after)).toISOString(), '2026-12-07T14:00:00.000Z')
   assert.equal((await nextFreeSlot(u, new Date('2026-12-07T15:00:00Z'))).toISOString(), '2026-12-09T14:00:00.000Z') // past Monday's slot -> Wednesday
-  await c.post('/social/instagram/connect')
-  const { url } = (await c.post('/social/instagram/connect')).body
-  await fetch(`${srv.base}/social/instagram/callback?code=fake&state=${encodeURIComponent(new URL(url).searchParams.get('state'))}`, { redirect: 'manual' })
+  await connect(c)
   const m1 = await doneMontage(u), m2 = await doneMontage(u)
   const p1 = (await c.post('/posts', { montageId: m1 })).body, p2 = (await c.post('/posts', { montageId: m2 })).body
   const a1 = (await c.post(`/posts/${p1.id}/approve`, { when: 'slot' })).body
@@ -89,8 +97,7 @@ test('cycles: weekly slots in Tashkent time, each approved post takes the next f
 test('a failing publish is retried, then marked failed with the reason; it can be fixed and approved again', async () => {
   const c = await login(7004)
   const u = await uid(7004)
-  const { url } = (await c.post('/social/instagram/connect')).body
-  await fetch(`${srv.base}/social/instagram/callback?code=fake&state=${encodeURIComponent(new URL(url).searchParams.get('state'))}`, { redirect: 'manual' })
+  await connect(c)
   const p = (await c.post('/posts', { montageId: await doneMontage(u), caption: 'xato bilan' })).body
   await c.post(`/posts/${p.id}/approve`, { when: 'now' })
   for (let i = 0; i < 3; i++) { await publishDue(); await pool.query(`update posts set scheduled_at=now() where id=$1 and status='scheduled'`, [p.id]) }
@@ -103,8 +110,7 @@ test('a failing publish is retried, then marked failed with the reason; it can b
 
 test('carousel: slides are drawn as JPEGs (cover, points, CTA), stored, and published as one carousel', async () => {
   const c = await login(7005)
-  const { url } = (await c.post('/social/instagram/connect')).body
-  await fetch(`${srv.base}/social/instagram/callback?code=fake&state=${encodeURIComponent(new URL(url).searchParams.get('state'))}`, { redirect: 'manual' })
+  await connect(c)
   assert.equal((await c.post('/carousels', { title: 'x', slides: [{ title: 'faqat bitta' }] })).status, 400)
   const r = await c.post('/carousels', { title: 'Bot nima beradi', theme: 'qora', slides: [{ title: '24/7 javob', text: 'Kechasi ham' }, { title: 'Katalog' }, { text: 'Buyurtma qabul qiladi' }] })
   assert.equal(r.status, 201, JSON.stringify(r.body))
@@ -148,8 +154,7 @@ test('autopilot: only for users who turned it on and connected Instagram; drafts
   const on = await login(7008), off = await login(7009)
   for (const [c, auto] of [[on, true], [off, false]]) {
     await c.raw('PUT', '/smm/profile', { niche: 'Kafe', autopilot: auto })
-    const { url } = (await c.post('/social/instagram/connect')).body
-    await fetch(`${srv.base}/social/instagram/callback?code=fake&state=${encodeURIComponent(new URL(url).searchParams.get('state'))}`, { redirect: 'manual' })
+    await connect(c)
   }
   const rep = await autopilot()
   const onId = await uid(7008)
@@ -163,4 +168,74 @@ test('autopilot: only for users who turned it on and connected Instagram; drafts
   // a second run with drafts still waiting does nothing for this user
   const again = await autopilot()
   assert.ok(!again.some((r) => r.userId === mine.userId))
+})
+
+test('safety: a lost answer after publishing is never posted twice; a post stuck in publishing is recovered', async () => {
+  const c = await login(7010)
+  const u = await uid(7010)
+  await connect(c)
+  // Instagram posts it, but the answer is lost: the post is checked, not sent again
+  const p = (await c.post('/posts', { montageId: await doneMontage(u), caption: "javob yo'qoldi" })).body
+  await c.post(`/posts/${p.id}/approve`, { when: 'now' })
+  const before = fakeLog.length
+  await publishDue()
+  assert.equal(fakeLog.length, before + 1)
+  assert.equal((await c.get('/posts')).body.find((x) => x.id === p.id).status, 'published', 'the container says PUBLISHED')
+  for (let i = 0; i < 3; i++) { await pool.query(`update posts set scheduled_at=now() where id=$1 and status='scheduled'`, [p.id]); await publishDue() }
+  assert.equal(fakeLog.length, before + 1, 'no second copy')
+  // a worker crash left a post in "publishing" for an hour, before media_publish: it goes back to the queue and is published once
+  const q2 = (await c.post('/posts', { montageId: await doneMontage(u), caption: 'qotib qolgan' })).body
+  await pool.query(`update posts set status='publishing', attempts=1, updated_at=now() - interval '1 hour' where id=$1`, [q2.id])
+  await publishDue() // sweeps it back to scheduled
+  await publishDue()
+  assert.equal((await c.get('/posts')).body.find((x) => x.id === q2.id).status, 'published')
+  // the same crash after media_publish was asked for, and Instagram does not know the container: failed, "check Instagram"
+  const q3 = (await c.post('/posts', { montageId: await doneMontage(u), caption: 'noaniq' })).body
+  await pool.query(`update posts set status='publishing', ig_container_id='c-unknown', publish_requested_at=now(), updated_at=now() - interval '1 hour' where id=$1`, [q3.id])
+  await publishDue()
+  const f = (await c.get('/posts')).body.find((x) => x.id === q3.id)
+  assert.equal(f.status, 'failed'); assert.match(f.error, /Instagramda tekshiring/)
+})
+
+test('slots: all taken for a year -> refused, not published at once; the video outlives its slot', async () => {
+  const c = await login(7011)
+  const u = await uid(7011)
+  await connect(c)
+  await c.raw('PUT', '/social/slots', { slots: [{ dow: 1, minute: 19 * 60 }] })
+  // take every Monday 19:00 for the next 53 weeks
+  const m0 = await doneMontage(u)
+  const firstFree = await nextFreeSlot(u)
+  for (let w = 0; w < 54; w++) {
+    await pool.query(`insert into posts (user_id, kind, status, scheduled_at, media) values ($1,'reel','scheduled',$2,'[]')`, [u, new Date(firstFree.getTime() + w * 7 * 86400e3)])
+  }
+  const p = (await c.post('/posts', { montageId: m0 })).body
+  const r = await c.post(`/posts/${p.id}/approve`, { when: 'slot' })
+  assert.equal(r.body.error, 'no_slot')
+  assert.equal((await c.get('/posts')).body.find((x) => x.id === p.id).status, 'draft')
+  await pool.query(`delete from posts where user_id=$1 and montage_id is null`, [u])
+  const a = (await c.post(`/posts/${p.id}/approve`, { when: 'slot' })).body
+  const exp = (await pool.query('select expires_at from montages where id=$1', [m0])).rows[0].expires_at
+  assert.ok(new Date(exp) > new Date(a.scheduledAt), 'kept until after the slot')
+})
+
+test('ideas daily limit holds under parallel requests', async () => {
+  const c = await login(7012)
+  await c.raw('PUT', '/smm/profile', { niche: 'Gul do\'koni' })
+  await pool.query(`insert into idea_runs (user_id) select u.id from users u cross join generate_series(1,3) where u.telegram_id=7012`)
+  const rs = await Promise.all([1, 2, 3].map(() => c.post('/ideas', { count: 2 })))
+  assert.equal(rs.filter((r) => r.status === 201).length, 2, 'only the 2 runs left today pass')
+  assert.ok(rs.some((r) => r.body.error === 'limit_day'))
+})
+
+test('podcast: the whole-video post is the first ready clip, so web (clip 0) and bot (no clip) share one post', async () => {
+  const c = await login(7013)
+  const u = await uid(7013)
+  await storage.putText(`u/${u}/m/p/klip-1.mp4`, 'v', 'video/mp4'); await storage.putText(`u/${u}/m/p/klip-3.mp4`, 'v', 'video/mp4')
+  const m = (await pool.query(`insert into montages (user_id, style_id, source_channel, status, output_key, edit_plan)
+    select $1, id, 'web', 'done', $2, $3 from styles where slug='klip' returning id`,
+    [u, `u/${u}/m/p/klip-1.mp4`, { outputs: { 0: { key: `u/${u}/m/p/klip-1.mp4` }, 2: { key: `u/${u}/m/p/klip-3.mp4` } } }])).rows[0].id
+  const a = (await c.post('/posts', { montageId: m })).body, b = (await c.post('/posts', { montageId: m, clip: 0 })).body
+  assert.equal(a.id, b.id); assert.equal(a.clip, 0)
+  const third = (await c.post('/posts', { montageId: m, clip: 2 })).body
+  assert.notEqual(third.id, a.id)
 })

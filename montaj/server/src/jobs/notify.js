@@ -113,19 +113,20 @@ export async function notifyUser(m, kind) {
     return
   }
   if (kind === 'done') {
-    const kb = new InlineKeyboard().webApp(t('Ochish'), appUrl(`/app/montaj/${m.id}`)).text(t('📲 Instagramga'), `ig:${m.id}`)
     const dir = await mkdtemp(path.join(tmpdir(), 'tg-'))
     try {
       // a podcast: one video per clip; otherwise the single montage
       const outputs = Object.entries(m.edit_plan?.outputs ?? {}).sort((a, b) => a[0] - b[0])
       const items = outputs.length
-        ? outputs.map(([i, o]) => ({ key: o.key, name: `${m.title} - ${Number(i) + 1}-klip`,
+        ? outputs.map(([i, o]) => ({ key: o.key, name: `${m.title} - ${Number(i) + 1}-klip`, ig: `ig:${m.id}:${i}`,
           caption: t('✅ {n}-klip: {clip}', { n: Number(i) + 1, clip: m.edit_plan.clips?.[i]?.title ?? '' }) }))
-        : [{ key: m.output_key, name: m.title, caption: t('✅ {title} tayyor ({style}). Video 7 kun saqlanadi.', { title, style: m.style_name }) }]
+        : [{ key: m.output_key, name: m.title, ig: `ig:${m.id}`, caption: t('✅ {title} tayyor ({style}). Video 7 kun saqlanadi.', { title, style: m.style_name }) }]
       for (const [k, it] of items.entries()) {
         const f = path.join(dir, `out-${k}.mp4`)
         await storage.download(it.key, f)
-        const opts = k === items.length - 1 ? { reply_markup: kb } : {}
+        // every video (each podcast clip too) gets its own Instagram button; the last one also opens the app
+        const own = new InlineKeyboard().text(t('📲 Instagramga'), it.ig)
+        const opts = { reply_markup: k === items.length - 1 ? own.row().webApp(t('Ochish'), appUrl(`/app/montaj/${m.id}`)) : own }
         if ((await stat(f)).size <= TG_UPLOAD_MAX) {
           await tg().sendVideo(chat, new InputFile(f, `${it.name}.mp4`), { caption: it.caption, supports_streaming: true, ...opts })
         } else {

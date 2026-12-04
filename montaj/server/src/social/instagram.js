@@ -32,6 +32,8 @@ function graph() {
     throw new Error('instagram media not ready in time')
   }
   return {
+    /** A container's state: FINISHED (ready), PUBLISHED (already posted), IN_PROGRESS, ERROR or EXPIRED. */
+    async containerStatus(id, token) { return (await call('GET', `${G}/${id}`, { fields: 'status_code', access_token: token })).status_code },
     authorizeUrl: (state) => `https://www.instagram.com/oauth/authorize?${new URLSearchParams({
       client_id: config.IG_APP_ID, redirect_uri: config.IG_REDIRECT_URI, response_type: 'code', scope: SCOPES, state })}`,
     async exchange(code) {
@@ -45,17 +47,26 @@ function graph() {
       const r = await call('GET', 'https://graph.instagram.com/refresh_access_token', { grant_type: 'ig_refresh_token', access_token: token })
       return { token: r.access_token, expiresIn: r.expires_in }
     },
-    async publishReel({ igUserId, token, videoUrl, caption }) {
-      const c = await call('POST', `${G}/${igUserId}/media`, { media_type: 'REELS', video_url: videoUrl, caption, share_to_feed: 'true', access_token: token })
+    /** hooks.onContainer(id) runs once the container exists; hooks.beforePublish() right before media_publish. */
+    async publishReel({ igUserId, token, videoUrl, caption, containerId, hooks = {} }) {
+      const c = containerId ? { id: containerId } : await call('POST', `${G}/${igUserId}/media`, { media_type: 'REELS', video_url: videoUrl, caption, share_to_feed: 'true', access_token: token })
+      await hooks.onContainer?.(c.id)
       await ready(c.id, token)
+      await hooks.beforePublish?.()
       const p = await call('POST', `${G}/${igUserId}/media_publish`, { creation_id: c.id, access_token: token })
       return { mediaId: p.id, permalink: (await call('GET', `${G}/${p.id}`, { fields: 'permalink', access_token: token }).catch(() => ({}))).permalink }
     },
-    async publishCarousel({ igUserId, token, imageUrls, caption }) {
-      const children = []
-      for (const url of imageUrls) children.push((await call('POST', `${G}/${igUserId}/media`, { image_url: url, is_carousel_item: 'true', access_token: token })).id)
-      const c = await call('POST', `${G}/${igUserId}/media`, { media_type: 'CAROUSEL', children: children.join(','), caption, access_token: token })
+    async publishCarousel({ igUserId, token, imageUrls, caption, containerId, hooks = {} }) {
+      let id = containerId
+      if (!id) {
+        const children = []
+        for (const url of imageUrls) children.push((await call('POST', `${G}/${igUserId}/media`, { image_url: url, is_carousel_item: 'true', access_token: token })).id)
+        id = (await call('POST', `${G}/${igUserId}/media`, { media_type: 'CAROUSEL', children: children.join(','), caption, access_token: token })).id
+      }
+      const c = { id }
+      await hooks.onContainer?.(c.id)
       await ready(c.id, token, { tries: 24 })
+      await hooks.beforePublish?.()
       const p = await call('POST', `${G}/${igUserId}/media_publish`, { creation_id: c.id, access_token: token })
       return { mediaId: p.id, permalink: (await call('GET', `${G}/${p.id}`, { fields: 'permalink', access_token: token }).catch(() => ({}))).permalink }
     },
@@ -63,17 +74,26 @@ function graph() {
 }
 
 export const fakeLog = []
+export const fakeContainers = new Map() // id -> status
 function fake() {
   let n = 0
+  async function publish(kind, a) {
+    const id = a.containerId ?? `c-${++n}`
+    if (!fakeContainers.has(id)) fakeContainers.set(id, 'FINISHED')
+    await a.hooks?.onContainer?.(id)
+    if (/xato/i.test(a.caption)) throw new Error('instagram 400: fake failure')
+    await a.hooks?.beforePublish?.()
+    if (fakeContainers.get(id) !== 'PUBLISHED') { fakeContainers.set(id, 'PUBLISHED'); fakeLog.push({ kind, ...a, containerId: id }) }
+    if (/javob yo'qoldi/i.test(a.caption)) throw new Error('instagram: timeout after publish') // published, but the answer was lost
+    return { mediaId: `m-${id}`, permalink: `https://www.instagram.com/${kind === 'reel' ? 'reel' : 'p'}/${id}/` }
+  }
   return {
     authorizeUrl: (state) => `${config.API_PUBLIC_URL}/social/instagram/callback?code=fake&state=${encodeURIComponent(state)}`,
     async exchange() { return { igUserId: '17841400000000000', username: 'sinov_sahifa', token: 'fake-token', expiresIn: 60 * 86400 } },
     async refresh(token) { return { token, expiresIn: 60 * 86400 } },
-    async publishReel(a) {
-      if (/xato/i.test(a.caption)) throw new Error('instagram 400: fake failure')
-      fakeLog.push({ kind: 'reel', ...a }); n++; return { mediaId: `fake-${n}`, permalink: `https://www.instagram.com/reel/FAKE${n}/` }
-    },
-    async publishCarousel(a) { fakeLog.push({ kind: 'carousel', ...a }); n++; return { mediaId: `fake-${n}`, permalink: `https://www.instagram.com/p/FAKE${n}/` } },
+    async containerStatus(id) { return fakeContainers.get(id) ?? 'EXPIRED' },
+    publishReel: (a) => publish('reel', a),
+    publishCarousel: (a) => publish('carousel', a),
   }
 }
 

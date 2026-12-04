@@ -169,7 +169,7 @@ export function createBot() {
     }
   })
   // one tap on a finished video: a post at the next free slot of the weekly plan (or now, with no plan)
-  bot.callbackQuery(new RegExp(`^ig:${ID}$`), async (ctx) => {
+  bot.callbackQuery(new RegExp(`^ig:${ID}(?::(\\d{1,2}))?$`), async (ctx) => {
     const u = await me(ctx)
     const t = (k, v) => tr(u.language, k, v)
     try {
@@ -177,7 +177,8 @@ export function createBot() {
         await ctx.answerCallbackQuery()
         return ctx.reply(t('Avval Instagram akkauntini ulang: SMM bo\'limi → «Ulash».'), { reply_markup: new InlineKeyboard().webApp(t('📱 SMM bo\'limi'), appUrl('/app/smm')) })
       }
-      const p = await posts.approve(u.id, (await posts.fromMontage(u.id, ctx.match[1])).id, 'slot')
+      const clip = ctx.match[2] === undefined ? null : Number(ctx.match[2])
+      const p = await posts.approve(u.id, (await posts.fromMontage(u.id, ctx.match[1], { clip })).id, 'slot')
       await ctx.answerCallbackQuery({ text: t('Navbatga qo\'shildi') })
       await ctx.reply(p.status === 'published' ? t('Bu video allaqachon chiqqan.')
         : t('📲 Instagram navbatida: {when}. Matnini SMM bo\'limida o\'zgartirsangiz bo\'ladi.', { when: new Date(p.scheduled_at).toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent', dateStyle: 'short', timeStyle: 'short' }) }),

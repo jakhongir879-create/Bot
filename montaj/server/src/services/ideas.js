@@ -1,6 +1,6 @@
 // Ideas desk: the business profile, AI-generated ideas (reel scripts and carousels), one tap from a
 // carousel idea to a post draft, and the autopilot that keeps drafts coming and asks for approval.
-import { q, one } from '../db.js'
+import { q, one, tx } from '../db.js'
 import { bad, notFound, conflict } from '../errors.js'
 import { ai } from '../ai/ideas.js'
 import * as posts from './posts.js'
@@ -29,8 +29,13 @@ export async function list(userId) {
 export async function generate(userId, { count = 5, notes = '' } = {}) {
   const profile = await getProfile(userId)
   if (!profile.niche.trim()) throw bad('no_profile', 'Avval sohangizni yozing: nima sotasiz, kimga')
-  const used = (await one(`select count(distinct date_trunc('minute', created_at))::int n from ideas where user_id=$1 and created_at > now() - interval '24 hours'`, [userId])).n
-  if (used >= LIMIT_PER_DAY) throw conflict('limit_day', `Bir kunda ${LIMIT_PER_DAY} martagacha g'oya so'rash mumkin`)
+  // the run is counted before the (paid) AI call, under a per-user lock: parallel requests cannot pass the limit
+  await tx(async (c) => {
+    await c.query('select pg_advisory_xact_lock(hashtext($1))', [`ideas:${userId}`])
+    const used = (await c.query(`select count(*)::int n from idea_runs where user_id=$1 and created_at > now() - interval '24 hours'`, [userId])).rows[0].n
+    if (used >= LIMIT_PER_DAY) throw conflict('limit_day', `Bir kunda ${LIMIT_PER_DAY} martagacha g'oya so'rash mumkin`)
+    await c.query('insert into idea_runs (user_id) values ($1)', [userId])
+  })
   const ideas = await ai.generate({ profile, count, notes })
   const out = []
   for (const i of ideas.slice(0, 10)) {

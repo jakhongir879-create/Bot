@@ -148,7 +148,9 @@ function Thumbs({ p }) {
   const [urls, setUrls] = useState([])
   useEffect(() => { Promise.all(p.media.map((_, n) => api.getPostMedia(p.id, n).catch(() => null))).then(setUrls) }, [p.id, p.media.length])
   if (!urls.some(Boolean)) return null
-  return <div tabIndex={0} role="group" aria-label={t('Slaydlar')} className="mt-2 flex gap-1 overflow-x-auto rounded-md focus-visible:outline-2 focus-visible:outline-primary">{urls.map((u, n) => u && <img key={n} src={u} alt="" className="h-28 w-[90px] shrink-0 rounded-md object-cover" />)}</div>
+  // signed links expire after a while: a broken one is fetched again once
+  const refresh = (n) => api.getPostMedia(p.id, n).then((u) => setUrls((xs) => xs.map((x, k) => (k === n && u !== x ? u : x)))).catch(() => {})
+  return <div tabIndex={0} role="group" aria-label={t('Slaydlar')} className="mt-2 flex gap-1 overflow-x-auto rounded-md focus-visible:outline-2 focus-visible:outline-primary">{urls.map((u, n) => u && <img key={n} src={u} alt="" onError={() => refresh(n)} className="h-28 w-[90px] shrink-0 rounded-md object-cover" />)}</div>
 }
 
 function PostCard({ p, focus, msg }) {

@@ -18,9 +18,12 @@ function videoDuration(file) {
   return new Promise((resolve) => {
     const v = document.createElement('video')
     v.preload = 'metadata'
-    v.onloadedmetadata = () => { URL.revokeObjectURL(v.src); resolve(v.duration) }
-    v.onerror = () => resolve(null) // unknown: the server re-checks with ffprobe
-    v.src = URL.createObjectURL(file)
+    const url = URL.createObjectURL(file)
+    // detach the element before revoking: revoking while it still reads (a big file) logs ERR_FILE_NOT_FOUND
+    const done = (d) => { v.onloadedmetadata = v.onerror = null; v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); resolve(d) }
+    v.onloadedmetadata = () => done(v.duration)
+    v.onerror = () => done(null) // unknown: the server re-checks with ffprobe
+    v.src = url
   })
 }
 
