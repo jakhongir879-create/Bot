@@ -55,10 +55,15 @@ covering at most 40% of the talk. Use only words the speaker says; do not add fa
   })
   if (r.stop_reason === 'refusal') return planByRules(segments)
   const { cards } = JSON.parse(r.content.filter((b) => b.type === 'text').map((b) => b.text).join(''))
-  return cards.filter((c) => segments[c.segment] && !segments[c.segment].cut).map((c) => {
-    const s = segments[c.segment]
-    return { start_ms: s.start_ms, end_ms: Math.min(s.end_ms, s.start_ms + 5000), label: c.label.slice(0, 24), headline: c.headline.slice(0, 60), icon: ICONS.includes(c.icon) ? c.icon : 'sparkles' }
-  })
+  // the spacing rule is enforced here, not trusted to the model: cards in time order, at least 6 s apart
+  let lastEnd = -Infinity
+  return cards.filter((c) => segments[c.segment] && !segments[c.segment].cut)
+    .map((c) => {
+      const s = segments[c.segment]
+      return { start_ms: s.start_ms, end_ms: Math.min(s.end_ms, s.start_ms + 5000), label: c.label.slice(0, 24), headline: c.headline.slice(0, 60), icon: ICONS.includes(c.icon) ? c.icon : 'sparkles' }
+    })
+    .sort((a, b) => a.start_ms - b.start_ms)
+    .filter((c) => { if (c.start_ms - lastEnd < 6000) return false; lastEnd = c.end_ms; return true })
 }
 
 export async function planCards(segments) {

@@ -61,9 +61,12 @@ export async function toCarousel(userId, id, { theme = 'oq' } = {}) {
   const i = await owned(userId, id)
   if (i.format !== 'carousel') throw bad('not_carousel', 'Bu g\'oya reels uchun: uni suratga olib yuklang')
   if (i.post_id) return posts.get(userId, i.post_id)
-  const slides = i.slides.filter((s) => s.title || s.text).slice(0, 8)
+  // the slides get their own big numbers: drop "1. " / "1) " the AI may have written
+  const slides = i.slides.filter((s) => s.title || s.text).map((s) => ({ ...s, title: String(s.title ?? '').replace(/^\s*\d+[.)]\s*/, '') })).slice(0, 8)
   if (slides.length < 2) throw bad('bad_carousel', 'G\'oyada slaydlar yetarli emas')
-  const p = await posts.createCarousel(userId, { title: i.title, slides: slides.map((s) => ({ title: s.title.slice(0, 80), text: s.text.slice(0, 300) })), theme, caption: fullCaption(i) })
+  const offer = (await getProfile(userId)).offer?.trim() // the closing slide says the business's own call to action
+  const p = await posts.createCarousel(userId, { title: i.title, slides: slides.map((s) => ({ title: s.title.slice(0, 80), text: s.text.slice(0, 300) })), theme, caption: fullCaption(i),
+    ...(offer ? { cta: offer.slice(0, 80) } : {}) })
   await q(`update ideas set status='used', post_id=$2 where id=$1`, [id, p.id])
   return p
 }

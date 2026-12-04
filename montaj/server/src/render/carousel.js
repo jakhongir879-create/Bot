@@ -10,7 +10,9 @@ export const THEMES = {
   yashil: { bg: '0x0B6E66', ink: '&H00FFFFFF', muted: '&H00D8E8E6', accent: '&H003BD4FF' },   // brand teal
 }
 const W = 1080, H = 1350
-const esc = (s) => String(s ?? '').replace(/[{}\\]/g, '').replace(/\r?\n/g, '\\N').trim()
+// the slide font has no emoji: drop them (and libass override characters) rather than draw empty boxes
+const esc = (s) => String(s ?? '').replace(/[{}\\]/g, '').replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{1F3FB}-\u{1F3FF}]/gu, '')
+  .replace(/[ \t]+/g, ' ').replace(/\r?\n/g, '\\N').trim()
 
 function ass(theme, events) {
   const t = THEMES[theme] ?? THEMES.oq

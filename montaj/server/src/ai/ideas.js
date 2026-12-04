@@ -18,7 +18,7 @@ const IDEA = {
     scenes: { type: 'array', description: 'reel only: shots in order (empty for a carousel)', items: {
       type: 'object', additionalProperties: false, required: ['say', 'show', 'text', 'seconds'],
       properties: { say: { type: 'string' }, show: { type: 'string' }, text: { type: 'string' }, seconds: { type: 'number' } } } },
-    slides: { type: 'array', description: 'carousel only: 3-7 points (empty for a reel)', items: {
+    slides: { type: 'array', description: 'carousel only: 3-7 points, one per slide, WITHOUT a cover slide or a closing call-to-action slide (both are added automatically from the title and the profile) and without numbering (empty for a reel)', items: {
       type: 'object', additionalProperties: false, required: ['title', 'text'],
       properties: { title: { type: 'string' }, text: { type: 'string' } } } },
   },
