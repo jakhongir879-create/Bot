@@ -7,8 +7,10 @@ import { config } from '../config.js'
 
 const IDEA = {
   type: 'object', additionalProperties: false,
-  required: ['format', 'title', 'hook', 'why', 'caption', 'hashtags', 'scenes', 'slides'],
+  required: ['format', 'title', 'hook', 'why', 'caption', 'hashtags', 'scenes', 'slides', 'source_url', 'source_note'],
   properties: {
+    source_url: { type: 'string', description: 'Link to the post/page this idea was adapted from; empty if none' },
+    source_note: { type: 'string', description: 'Whose post it was and what was taken (format, structure, angle); empty if none' },
     format: { type: 'string', enum: ['reel', 'carousel'] },
     title: { type: 'string', description: 'Short working title, Uzbek' },
     hook: { type: 'string', description: 'The first sentence/frame that stops the scroll' },
@@ -26,35 +28,75 @@ const IDEA = {
 const SCHEMA = { type: 'object', additionalProperties: false, required: ['ideas'], properties: { ideas: { type: 'array', items: IDEA } } }
 
 const SYSTEM = `You are the SMM manager of an Uzbek small business. You plan Instagram content that gets reach and leads.
-Write everything for the audience in Uzbek (Latin script), plain and concrete, no clichés.
+Write everything for the audience in the requested language (Uzbek Latin script unless told otherwise), plain and concrete, no clichés.
 Before proposing ideas, use web search to look at what is working on Instagram in this niche right now (top reels and carousels,
 formats, hooks, topics people save and share; Uzbek, Russian and global examples) and base each idea on a pattern you found.
+Look beyond Uzbek content: the strongest carousels and reels in this niche are often in English or Russian. Adapt them: keep the idea,
+the angle, the structure and the format, and write new text for this business. Never copy or literally translate another creator's wording
+or reuse their images (that is their copyright and Instagram removes such posts); always fill source_url / source_note so the owner sees
+what inspired each idea.
 Never invent facts, prices or results about the business: use only what the profile says; where a number is needed, write it as a placeholder like [narx].
 Reels: 15-45 seconds, the hook in the first 2 seconds, scenes the owner can film on a phone. Carousels: one clear promise on the cover, one point per slide.`
 
+const LANG = { uz: 'Uzbek (Latin script)', ru: 'Russian', en: 'English' }
+const profileText = (p) => [`Niche / business: ${p.niche}`, p.audience && `Audience: ${p.audience}`, p.tone && `Tone: ${p.tone}`,
+  p.offer && `What we sell / the call to action: ${p.offer}`].filter(Boolean).join('\n')
+
 function claude() {
   const client = new Anthropic() // ANTHROPIC_API_KEY (or another credential the SDK resolves)
+  async function ask({ content, tools = [], effort = 'medium', schema = SCHEMA, system = SYSTEM }) {
+    const r = await client.beta.messages.create({
+      model: 'claude-opus-5-5', max_tokens: 16000,
+      betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default', // a declined request is retried on a fallback model
+      output_config: { effort, format: { type: 'json_schema', schema } },
+      ...(tools.length ? { tools } : {}), system, messages: [{ role: 'user', content }],
+    })
+    if (r.stop_reason === 'refusal') throw Object.assign(new Error('AI so\'rovni rad etdi'), { status: 422, code: 'ai_refused' })
+    return JSON.parse(r.content.filter((b) => b.type === 'text').map((b) => b.text).join(''))
+  }
+  const search = [{ type: 'web_search_20260209', name: 'web_search', max_uses: 6 }]
   return {
-    async generate({ profile, count = 5, notes = '' }) {
-      const prompt = [`Niche / business: ${profile.niche}`, profile.audience && `Audience: ${profile.audience}`, profile.tone && `Tone: ${profile.tone}`,
-        profile.offer && `What we sell / the call to action: ${profile.offer}`, notes && `Owner's notes or reference posts:\n${notes}`,
-        `Give ${count} ideas: about half reels, half carousels.`].filter(Boolean).join('\n')
-      const r = await client.beta.messages.create({
-        model: 'claude-opus-5-5', max_tokens: 16000,
-        betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default', // a declined request is retried on a fallback model
-        output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
-        tools: [{ type: 'web_search_20260209', name: 'web_search', max_uses: 6 }],
-        system: SYSTEM, messages: [{ role: 'user', content: prompt }],
-      })
-      if (r.stop_reason === 'refusal') throw Object.assign(new Error('AI so\'rovni rad etdi'), { status: 422, code: 'ai_refused' })
-      const text = r.content.filter((b) => b.type === 'text').map((b) => b.text).join('')
-      return JSON.parse(text).ideas
+    async generate({ profile, count = 5, notes = '', lang = 'uz' }) {
+      const prompt = [profileText(profile), notes && `Owner's notes or reference posts:\n${notes}`,
+        `Give ${count} ideas: about half reels, half carousels. Include ideas adapted from the top-performing English and Russian posts of this niche.`,
+        `Write in ${LANG[lang]}.`].filter(Boolean).join('\n')
+      return (await ask({ content: prompt, tools: search })).ideas
+    },
+    /** References from the owner: screenshots of slides (base64 JPEG/PNG/WebP) and/or links. */
+    async fromReference({ profile, images = [], links = [], notes = '', lang = 'uz', format = 'carousel' }) {
+      const content = [
+        ...images.map((im) => ({ type: 'image', source: { type: 'base64', media_type: im.media_type, data: im.data } })),
+        { type: 'text', text: [profileText(profile),
+          images.length ? `The images above are slides/frames of a post the owner liked (in order).` : '',
+          links.length ? `Reference links the owner liked (open them with web_fetch; if a page cannot be read, say so in source_note):\n${links.join('\n')}` : '',
+          notes && `Owner's notes: ${notes}`,
+          `Study the reference: its hook, structure, number of points, format and why it works. Then write ONE ${format} for this business in ${LANG[lang]} that uses the same idea and structure with new wording and this business's facts. Put the reference in source_url / source_note.`,
+        ].filter(Boolean).join('\n\n') },
+      ]
+      const tools = links.length ? [{ type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 4 }] : []
+      return (await ask({ content, tools })).ideas.slice(0, 1)
+    },
+    /** The same idea in another language (a translation of the owner's own content). */
+    async translate({ idea, lang }) {
+      const { source_url, source_note, ...body } = idea
+      const r = await ask({ effort: 'low', schema: SCHEMA, system: `You translate Instagram content for an Uzbek business into ${LANG[lang]}. Keep meaning, tone, structure and placeholders like [narx] exactly; adapt hashtags to the language; natural, not literal.`,
+        content: `Translate this idea to ${LANG[lang]}. Return it as the single item of "ideas", same fields.\n${JSON.stringify({ ...body, source_url, source_note })}` })
+      return r.ideas[0]
     },
   }
 }
 
 function fake() {
   return {
+    async fromReference({ profile, images = [], links = [] }) {
+      const [first] = await this.generate({ profile, count: 2 }).then((xs) => xs.filter((x) => x.format === 'carousel'))
+      return [{ ...first, title: `${first.title} (namunadan)`, source_url: links[0] ?? '', source_note: `Namuna: ${images.length} ta rasm, ${links.length} ta havola; tuzilma olindi, matn qayta yozildi (demo)` }]
+    },
+    async translate({ idea, lang }) {
+      const tag = { ru: 'RU', en: 'EN', uz: 'UZ' }[lang]
+      return { ...idea, title: `[${tag}] ${idea.title}`, caption: `[${tag}] ${idea.caption}`, slides: idea.slides.map((x) => ({ title: `[${tag}] ${x.title}`, text: x.text })),
+        scenes: idea.scenes.map((x) => ({ ...x, text: `[${tag}] ${x.text}` })) }
+    },
     async generate({ profile, count = 5 }) {
       const n = profile.niche || 'biznes'
       const base = [
@@ -73,7 +115,8 @@ function fake() {
           caption: `Do'stingizga yuboring, unga ham kerak bo'ladi 📌`, hashtags: ['#qollanma'], scenes: [],
           slides: [{ title: '1-qadam', text: 'Maqsadni aniqlang.' }, { title: '2-qadam', text: 'To\'g\'ri tanlovni qiling.' }, { title: '3-qadam', text: 'Natijani tekshiring.' }] },
       ]
-      return Array.from({ length: count }, (_, i) => ({ ...base[i % base.length], title: base[i % base.length].title + (i >= base.length ? ` (${i + 1})` : '') }))
+      return Array.from({ length: count }, (_, i) => ({ ...base[i % base.length], title: base[i % base.length].title + (i >= base.length ? ` (${i + 1})` : ''),
+        source_url: '', source_note: i % 2 ? 'Ingliz tilidagi "5 mistakes" carousellari formatidan (demo)' : '' }))
     },
   }
 }

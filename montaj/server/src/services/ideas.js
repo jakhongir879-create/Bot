@@ -5,10 +5,11 @@ import { bad, notFound, conflict } from '../errors.js'
 import { ai } from '../ai/ideas.js'
 import * as posts from './posts.js'
 
-const LIMIT_PER_DAY = 5 // generations per user per day (each one is a paid AI call with web search)
+const LIMIT_PER_DAY = 10 // AI runs per user per day: ideas, reference adaptations and translations (each one is a paid call)
 
 export const toPublic = (i) => i && ({ id: i.id, format: i.format, title: i.title, hook: i.hook, why: i.why, caption: i.caption,
-  hashtags: i.hashtags, scenes: i.scenes, slides: i.slides, status: i.status, postId: i.post_id, createdAt: i.created_at })
+  hashtags: i.hashtags, scenes: i.scenes, slides: i.slides, status: i.status, postId: i.post_id, createdAt: i.created_at,
+  lang: i.lang, sourceUrl: i.source_url, sourceNote: i.source_note, origin: i.origin })
 
 export async function getProfile(userId) {
   const p = await one('select niche, audience, tone, offer, autopilot from smm_profiles where user_id=$1', [userId])
@@ -25,25 +26,57 @@ export async function list(userId) {
   return (await q(`select * from ideas where user_id=$1 and status <> 'dismissed' order by created_at desc limit 60`, [userId])).rows
 }
 
-/** Asks the AI for ideas for this user's niche and stores them. */
-export async function generate(userId, { count = 5, notes = '' } = {}) {
-  const profile = await getProfile(userId)
-  if (!profile.niche.trim()) throw bad('no_profile', 'Avval sohangizni yozing: nima sotasiz, kimga')
-  // the run is counted before the (paid) AI call, under a per-user lock: parallel requests cannot pass the limit
+/** One paid AI run: counted before the call, under a per-user lock, so parallel requests cannot pass the daily limit. */
+async function countRun(userId) {
   await tx(async (c) => {
     await c.query('select pg_advisory_xact_lock(hashtext($1))', [`ideas:${userId}`])
     const used = (await c.query(`select count(*)::int n from idea_runs where user_id=$1 and created_at > now() - interval '24 hours'`, [userId])).rows[0].n
-    if (used >= LIMIT_PER_DAY) throw conflict('limit_day', `Bir kunda ${LIMIT_PER_DAY} martagacha g'oya so'rash mumkin`)
+    if (used >= LIMIT_PER_DAY) throw conflict('limit_day', `Bir kunda ${LIMIT_PER_DAY} martagacha AI so'rovi mumkin`)
     await c.query('insert into idea_runs (user_id) values ($1)', [userId])
   })
-  const ideas = await ai.generate({ profile, count, notes })
+}
+const cleanUrl = (u) => (/^https?:\/\//i.test(String(u ?? '')) ? String(u).slice(0, 500) : '')
+async function store(userId, i, { lang = 'uz', origin = 'generated' } = {}) {
+  return one(`insert into ideas (user_id, format, title, hook, why, caption, hashtags, scenes, slides, lang, source_url, source_note, origin)
+              values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning *`,
+    [userId, i.format === 'reel' ? 'reel' : 'carousel', String(i.title).slice(0, 200), i.hook ?? '', i.why ?? '', String(i.caption ?? '').slice(0, 2000),
+      JSON.stringify(i.hashtags ?? []), JSON.stringify(i.scenes ?? []), JSON.stringify((i.slides ?? []).slice(0, 8)), lang,
+      cleanUrl(i.source_url), String(i.source_note ?? '').slice(0, 500), origin])
+}
+async function needProfile(userId) {
+  const profile = await getProfile(userId)
+  if (!profile.niche.trim()) throw bad('no_profile', 'Avval sohangizni yozing: nima sotasiz, kimga')
+  return profile
+}
+
+/** Asks the AI for ideas for this user's niche (it looks at top posts, Uzbek, Russian and English) and stores them. */
+export async function generate(userId, { count = 5, notes = '', lang = 'uz' } = {}) {
+  const profile = await needProfile(userId)
+  await countRun(userId)
+  const ideas = await ai.generate({ profile, count, notes, lang })
   const out = []
-  for (const i of ideas.slice(0, 10)) {
-    out.push(await one(`insert into ideas (user_id, format, title, hook, why, caption, hashtags, scenes, slides) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning *`,
-      [userId, i.format, String(i.title).slice(0, 200), i.hook ?? '', i.why ?? '', String(i.caption ?? '').slice(0, 2000),
-        JSON.stringify(i.hashtags ?? []), JSON.stringify(i.scenes ?? []), JSON.stringify((i.slides ?? []).slice(0, 8))]))
-  }
+  for (const i of ideas.slice(0, 10)) out.push(await store(userId, i, { lang }))
   return out
+}
+
+/** A post the owner liked (slide screenshots and/or links) -> one idea with the same structure, written for this business. */
+export async function fromReference(userId, { images = [], links = [], notes = '', lang = 'uz', format = 'carousel' }) {
+  if (!images.length && !links.length) throw bad('no_reference', 'Namuna rasmini yoki havolasini qo\'shing')
+  const profile = await needProfile(userId)
+  await countRun(userId)
+  const [i] = await ai.fromReference({ profile, images, links, notes, lang, format })
+  if (!i) throw bad('no_idea', 'Namunadan g\'oya chiqmadi: boshqa rasm yoki havola bilan urinib ko\'ring')
+  return store(userId, { ...i, source_url: i.source_url || links[0] }, { lang, origin: 'reference' })
+}
+
+/** The same idea in another language, as a new idea (the original stays). */
+export async function translate(userId, id, lang) {
+  const i = await owned(userId, id)
+  if (i.lang === lang) throw bad('same_lang', 'G\'oya allaqachon shu tilda')
+  await countRun(userId)
+  const t = await ai.translate({ idea: { format: i.format, title: i.title, hook: i.hook, why: i.why, caption: i.caption, hashtags: i.hashtags,
+    scenes: i.scenes, slides: i.slides, source_url: i.source_url, source_note: i.source_note }, lang })
+  return store(userId, { ...t, format: i.format, source_url: i.source_url, source_note: i.source_note }, { lang, origin: 'translation' })
 }
 
 async function owned(userId, id) {
@@ -64,9 +97,10 @@ export async function toCarousel(userId, id, { theme = 'oq' } = {}) {
   // the slides get their own big numbers: drop "1. " / "1) " the AI may have written
   const slides = i.slides.filter((s) => s.title || s.text).map((s) => ({ ...s, title: String(s.title ?? '').replace(/^\s*\d+[.)]\s*/, '') })).slice(0, 8)
   if (slides.length < 2) throw bad('bad_carousel', 'G\'oyada slaydlar yetarli emas')
-  const offer = (await getProfile(userId)).offer?.trim() // the closing slide says the business's own call to action
+  // the closing slide says the business's own call to action (for its own language; a translation keeps the language's default)
+  const offer = i.lang === 'uz' ? (await getProfile(userId)).offer?.trim() : ''
   const p = await posts.createCarousel(userId, { title: i.title, slides: slides.map((s) => ({ title: s.title.slice(0, 80), text: s.text.slice(0, 300) })), theme, caption: fullCaption(i),
-    ...(offer ? { cta: offer.slice(0, 80) } : {}) })
+    lang: i.lang, ...(offer ? { cta: offer.slice(0, 80) } : {}) })
   await q(`update ideas set status='used', post_id=$2 where id=$1`, [id, p.id])
   return p
 }

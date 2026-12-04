@@ -78,3 +78,21 @@ test('SMM ideas: business profile -> AI ideas (reel script, carousel) -> carouse
   const posts = await (await page.request.get(`${API}/posts`)).json()
   expect(posts[0].kind).toBe('carousel'); expect(posts[0].status).toBe('draft')
 })
+
+test('SMM references: a liked carousel screenshot -> adapted idea with its source -> Russian translation -> Russian slides', async ({ page, signIn, a11y }) => {
+  test.setTimeout(120_000)
+  await signIn({ credits: 100 })
+  await page.request.put(`${API}/smm/profile`, { data: { niche: 'Telegram bot xizmati', offer: 'Direktga BOT deb yozing' } })
+  await page.goto('/app/smm?tab=ideas')
+  await page.getByLabel('Slayd skrinshotlari (10 tagacha)').setInputFiles(['.tmp/slide.jpg', '.tmp/slide.jpg'])
+  await expect(page.getByText('2 ta rasm tanlandi')).toBeVisible()
+  await page.getByRole('button', { name: 'Moslashtirish' }).click()
+  await expect(page.getByText(/Namunadan g'oya tayyor/)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(/2 ta rasm/).first()).toBeVisible() // the source note
+  await a11y('SMM references')
+  await page.getByRole('button', { name: 'Ruscha' }).first().click()
+  await expect.poll(async () => (await (await page.request.get(`${API}/ideas`)).json()).some((i) => i.lang === 'ru' && i.origin === 'translation'), { timeout: 30_000 }).toBe(true)
+  const ru = (await (await page.request.get(`${API}/ideas`)).json()).find((i) => i.lang === 'ru')
+  const p = await (await page.request.post(`${API}/ideas/${ru.id}/carousel`, { data: {} })).json()
+  expect(p.kind).toBe('carousel')
+})

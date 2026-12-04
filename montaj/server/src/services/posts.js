@@ -93,12 +93,12 @@ export async function fromMontage(userId, montageId, { clip = null, caption } = 
 }
 
 /** Draws the slides, stores them and opens a carousel draft with a caption built from the points. */
-export async function createCarousel(userId, { title, slides, theme = 'oq', handle, cta, caption }) {
+export async function createCarousel(userId, { title, slides, theme = 'oq', handle, cta, caption, lang = 'uz' }) {
   const acc = await one('select username from ig_accounts where user_id=$1', [userId])
   const at = handle ?? (acc?.username ? `@${acc.username}` : '')
   const dir = await mkdtemp(path.join(tmpdir(), 'car-'))
   try {
-    const files = await renderCarousel({ title, slides, theme, handle: at, cta, workdir: dir })
+    const files = await renderCarousel({ title, slides, theme, handle: at, cta, lang, workdir: dir })
     const id = randomUUID(), keys = []
     for (const [i, f] of files.entries()) {
       const key = `u/${userId}/c/${id}/slide-${String(i + 1).padStart(2, '0')}.jpg`

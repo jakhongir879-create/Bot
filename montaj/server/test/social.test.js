@@ -221,7 +221,7 @@ test('slots: all taken for a year -> refused, not published at once; the video o
 test('ideas daily limit holds under parallel requests', async () => {
   const c = await login(7012)
   await c.raw('PUT', '/smm/profile', { niche: 'Gul do\'koni' })
-  await pool.query(`insert into idea_runs (user_id) select u.id from users u cross join generate_series(1,3) where u.telegram_id=7012`)
+  await pool.query(`insert into idea_runs (user_id) select u.id from users u cross join generate_series(1,8) where u.telegram_id=7012`)
   const rs = await Promise.all([1, 2, 3].map(() => c.post('/ideas', { count: 2 })))
   assert.equal(rs.filter((r) => r.status === 201).length, 2, 'only the 2 runs left today pass')
   assert.ok(rs.some((r) => r.body.error === 'limit_day'))
@@ -238,4 +238,29 @@ test('podcast: the whole-video post is the first ready clip, so web (clip 0) and
   assert.equal(a.id, b.id); assert.equal(a.clip, 0)
   const third = (await c.post('/posts', { montageId: m, clip: 2 })).body
   assert.notEqual(third.id, a.id)
+})
+
+test('references: liked post (screenshots and/or links) -> one adapted idea with its source; translations as new ideas', async () => {
+  const c = await login(7014)
+  await c.raw('PUT', '/smm/profile', { niche: 'Fitnes zal', offer: 'Bepul sinov mashg\'ulotiga yoziling' })
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64').toString('base64')
+  assert.equal((await c.post('/ideas/reference', {})).body.error, 'no_reference')
+  assert.equal((await c.post('/ideas/reference', { images: [{ media_type: 'image/png', data: 'not base64!' }] })).status, 400)
+  const r = await c.post('/ideas/reference', { images: [{ media_type: 'image/png', data: png }], links: ['https://www.instagram.com/p/EXAMPLE/'], notes: 'shu formatda' })
+  assert.equal(r.status, 201, JSON.stringify(r.body))
+  assert.equal(r.body.origin, 'reference'); assert.equal(r.body.format, 'carousel'); assert.equal(r.body.lang, 'uz')
+  assert.equal(r.body.sourceUrl, 'https://www.instagram.com/p/EXAMPLE/'); assert.match(r.body.sourceNote, /1 ta rasm/)
+  // translate to Russian: a new idea, the original stays; the same language is refused
+  const ru = (await c.post(`/ideas/${r.body.id}/translate`, { lang: 'ru' })).body
+  assert.equal(ru.lang, 'ru'); assert.equal(ru.origin, 'translation'); assert.match(ru.title, /^\[RU\]/); assert.equal(ru.sourceUrl, r.body.sourceUrl)
+  assert.equal((await c.post(`/ideas/${ru.id}/translate`, { lang: 'ru' })).body.error, 'same_lang')
+  const all = (await c.get('/ideas')).body
+  assert.ok(all.some((i) => i.id === r.body.id) && all.some((i) => i.id === ru.id))
+  // the Russian idea becomes Russian slides
+  const p = (await c.post(`/ideas/${ru.id}/carousel`, {})).body
+  assert.equal(p.kind, 'carousel')
+  // generated ideas say where they came from
+  const gen = (await c.post('/ideas', { count: 2 })).body
+  assert.ok(gen.some((i) => /Ingliz/.test(i.sourceNote)))
+  assert.equal((await (await login(7015)).post(`/ideas/${r.body.id}/translate`, { lang: 'en' })).status, 404)
 })

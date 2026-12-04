@@ -30,19 +30,28 @@ function ass(theme, events) {
  * slides: [{ title, text }] in order (2–8 points); returns JPEG paths: cover, one per point, CTA.
  * handle: "@sahifa" shown at the bottom; cta: closing line ("Saqlab qo'ying", "Direktga yozing"...).
  */
-export async function renderCarousel({ title, slides, theme = 'oq', handle = '', cta = "Foydali bo'lsa, saqlab qo'ying", workdir }) {
+// fixed words on the slides, in the carousel's language
+const WORDS = {
+  uz: { kicker: (n) => `${n} ta muhim narsa`, cta: "Foydali bo'lsa, saqlab qo'ying", follow: "Obuna bo'ling" },
+  ru: { kicker: (n) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'главный пункт' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'главных пункта' : 'главных пунктов'}`, cta: 'Сохраните, пригодится', follow: 'Подписывайтесь' },
+  en: { kicker: (n) => `${n} key points`, cta: 'Save this for later', follow: 'Follow for more' },
+}
+
+export async function renderCarousel({ title, slides, theme = 'oq', handle = '', cta, lang = 'uz', workdir }) {
+  const w = WORDS[lang] ?? WORDS.uz
+  cta ??= w.cta
   const t = THEMES[theme] ?? THEMES.oq
   const total = slides.length + 2
   const foot = handle ? [['Foot', esc(handle)]] : []
   const pages = [
-    [['Kicker', esc(`${slides.length} ta muhim narsa`)], ['Cover', esc(title), `110,${H / 2 - 40}`], ...foot, ['Page', `1/${total} →`]],
+    [['Kicker', esc(w.kicker(slides.length))], ['Cover', esc(title), `110,${H / 2 - 40}`], ...foot, ['Page', `1/${total} →`]],
     ...slides.map((s, i) => [
       ['Num', String(i + 1).padStart(2, '0')],
       // heading and body in one event so libass wraps and stacks them (no guessed line heights)
       ['Head', esc(s.title || s.text) + (s.title && s.text ? `\\N{\\fs22} \\N{\\fs56\\b0}${esc(s.text)}` : ''), `110,420`],
       ...foot, ['Page', `${i + 2}/${total}${i + 2 < total ? ' →' : ''}`],
     ]),
-    [['Cta', esc(cta), `${W / 2},${H / 2 - 50}`], ['CtaSub', esc(handle || 'Obuna bo\'ling'), `${W / 2},${H / 2 + 90}`], ['Page', `${total}/${total}`]],
+    [['Cta', esc(cta), `${W / 2},${H / 2 - 50}`], ['CtaSub', esc(handle || w.follow), `${W / 2},${H / 2 + 90}`], ['Page', `${total}/${total}`]],
   ]
   const out = []
   for (const [i, events] of pages.entries()) {

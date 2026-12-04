@@ -76,7 +76,9 @@ export function createApp({ telegramWebhook } = {}) {
 
   // transcripts of long lessons carry word timestamps: allow more for that one route
   const jsonSmall = express.json({ limit: '256kb' }), jsonTranscript = express.json({ limit: '3mb' })
-  app.use((req, res, next) => (req.method === 'PATCH' && req.path.endsWith('/transcript') ? jsonTranscript : jsonSmall)(req, res, next))
+  const jsonImages = express.json({ limit: '9mb' }) // reference screenshots (base64) for /ideas/reference
+  app.use((req, res, next) => (req.method === 'PATCH' && req.path.endsWith('/transcript') ? jsonTranscript
+    : req.method === 'POST' && req.path === '/ideas/reference' ? jsonImages : jsonSmall)(req, res, next))
   app.use(cookieParser())
   app.use(loadUser)
 
@@ -240,8 +242,19 @@ export function createApp({ telegramWebhook } = {}) {
   }))
   app.get('/ideas', requireUser, ah(async (req, res) => res.json((await ideas.list(req.user.id)).map(ideas.toPublic))))
   app.post('/ideas', requireUser, rateLimit({ windowMs: 60_000, limit: 3, keyGenerator: (req) => req.user.id, standardHeaders: 'draft-8', legacyHeaders: false }), ah(async (req, res) => {
-    const b = body(z.object({ count: z.number().int().min(1).max(8).default(5), notes: z.string().max(3000).default('') }), req)
+    const b = body(z.object({ count: z.number().int().min(1).max(8).default(5), notes: z.string().max(3000).default(''), lang: z.enum(['uz', 'ru', 'en']).default('uz') }), req)
     res.status(201).json((await ideas.generate(req.user.id, b)).map(ideas.toPublic))
+  }))
+  app.post('/ideas/reference', requireUser, rateLimit({ windowMs: 60_000, limit: 3, keyGenerator: (req) => req.user.id, standardHeaders: 'draft-8', legacyHeaders: false }), ah(async (req, res) => {
+    const b = body(z.object({
+      images: z.array(z.object({ media_type: z.enum(['image/jpeg', 'image/png', 'image/webp']), data: z.string().max(2_000_000).regex(/^[A-Za-z0-9+/=]+$/) })).max(10).default([]),
+      links: z.array(z.string().url().max(500)).max(5).default([]), notes: z.string().max(2000).default(''),
+      lang: z.enum(['uz', 'ru', 'en']).default('uz'), format: z.enum(['carousel', 'reel']).default('carousel') }), req)
+    res.status(201).json(ideas.toPublic(await ideas.fromReference(req.user.id, b)))
+  }))
+  app.post('/ideas/:id/translate', requireUser, ah(async (req, res) => {
+    const { lang } = body(z.object({ lang: z.enum(['uz', 'ru', 'en']) }), req)
+    res.status(201).json(ideas.toPublic(await ideas.translate(req.user.id, id(req), lang)))
   }))
   app.post('/ideas/:id/carousel', requireUser, ah(async (req, res) => {
     const { theme } = body(z.object({ theme: z.enum(Object.keys(THEMES)).default('oq') }), req)

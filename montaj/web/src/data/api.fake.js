@@ -291,3 +291,19 @@ export async function ideaToCarousel(id) {
   i.status = 'used'; i.postId = p.id; save(); return p
 }
 export async function dismissIdea(id) { await wait(80); smm().ideas.find((x) => x.id === id).status = 'dismissed'; save() }
+export async function ideaFromReference({ images = [], links = [], lang = 'uz' }) {
+  await wait(1200)
+  if (!images.length && !links.length) throw new ApiError('no_reference', "Namuna rasmini yoki havolasini qo'shing")
+  const i = { id: uid(), format: 'carousel', lang, origin: 'reference', status: 'new', title: "Direktda sotuvni jimgina o'ldiradigan 3 ta xato", hook: 'Mijoz yozdi, lekin sotib olmadi.',
+    why: "Namunadagi «X ta xato» tuzilmasi (demo)", caption: "Shu 3 xatodan nechtasi sizda bor? 👇", hashtags: ['#sotuv'], scenes: [],
+    slides: [{ title: 'Kech javob', text: 'Kim birinchi javob bersa, o\'sha sotadi.' }, { title: 'Narxni aytmaslik', text: 'Javob olmagan mijoz ketadi.' }, { title: 'Buyurtmasiz suhbat', text: 'Keyingi qadamni taklif qiling.' }],
+    sourceUrl: links[0] ?? '', sourceNote: `Namuna: ${images.length} ta rasm. Tuzilma olindi, matn qayta yozildi (demo)` }
+  smm().ideas = [i, ...(smm().ideas ?? [])]; save(); return structuredClone(i)
+}
+export async function translateIdea(id, lang) {
+  await wait(800)
+  const i = smm().ideas.find((x) => x.id === id)
+  const tag = lang.toUpperCase()
+  const t = { ...structuredClone(i), id: uid(), lang, origin: 'translation', status: 'new', postId: null, title: `[${tag}] ${i.title}`, slides: i.slides.map((x) => ({ ...x, title: `[${tag}] ${x.title}` })) }
+  smm().ideas = [t, ...smm().ideas]; save(); return t
+}
