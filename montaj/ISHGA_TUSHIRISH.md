@@ -60,7 +60,29 @@ Merchant shartnomasi YATT yoki MChJ nomiga tuziladi. Bergan kalitlari: `PAYME_ME
 3. Tekshiring: `https://sozla.uz` ochiladi, `https://api.sozla.uz/health` → `{"ok":true}`.
 4. 1-qadamdagi `/setdomain` va `/setmenubutton` ni endi bajaring.
 
-## 9. Chiqishdan oldin
+## 9. Instagram'ga avtomatik chiqarish (Meta ilova, ~30 daqiqa)
+Sozla postlarni sizning nomingizdan chiqarishi uchun Meta'da (Facebook kompaniyasi) o'z ilovangiz bo'lishi kerak.
+1. Instagram akkauntingizni **Professional** (Business yoki Creator) qiling: Instagram → Sozlamalar → Akkaunt turi.
+2. **developers.facebook.com** → kiring → **My Apps** → **Create App** → tur: *Business* (yoki "Other" → Business).
+3. Ilovaga **Instagram** mahsulotini qo'shing → **API setup with Instagram login** bo'limini tanlang.
+4. Ruxsatlar: `instagram_business_basic` va `instagram_business_content_publish`.
+5. **Valid OAuth Redirect URI**: `https://api.sozla.uz/social/instagram/callback`.
+6. Ilova sahifasidagi **Instagram App ID** va **App Secret**'ni oling → Render'da `sozla-api` va `sozla-worker` xizmatlariga:
+   `IG_DRIVER` = `graph`, `IG_APP_ID`, `IG_APP_SECRET`, `IG_REDIRECT_URI` = 5-banddagi manzil.
+7. Avval ilova **Development** holatida qoladi: o'zingizning akkauntingiz (ilovada "tester" qilib qo'shilgan) bilan ishlaydi. Boshqa mijozlarning akkauntlari uchun Meta'ning **App Review** tekshiruvidan o'tish kerak bo'ladi (bir necha kun; ekran videosi so'raladi).
+8. Saytda: **SMM → Sozlamalar → Instagram → Ulash**.
+
+> Meta menyulari tez-tez o'zgaradi: nomlar biroz boshqacha bo'lishi mumkin. Qiynalsangiz, ekran rasmini yuboring.
+
+## 10. Claude kaliti: g'oyalar, ssenariylar, avtopilot (5 daqiqa)
+1. **console.anthropic.com** → ro'yxatdan o'ting → **Billing**'da balans qo'shing (pullik, ishlatilganicha).
+2. **API Keys** → **Create Key**.
+3. Render'da ikkala xizmatga: `ANTHROPIC_API_KEY` = kalit, `AI_DRIVER` = `claude`.
+4. Saytda: **SMM → Sozlamalar → Biznesingiz haqida** to'ldiring → **G'oyalar → G'oyalar topish**.
+
+Kalitsiz ham hammasi ishlaydi, faqat g'oyalar namunaviy bo'ladi va kartalar oddiy qoidalar bilan tanlanadi.
+
+## 11. Chiqishdan oldin
 - `/oferta` va `/maxfiylik` sahifalaridagi `[..]` joylarni (ism, STIR, manzil, telefon) to'ldiring — yurist ko'rib chiqsin.
 - RNNoise modelining litsenziyasini tekshiring (`server/assets/rnnoise/NOTICE.md`).
 - O'zingiz to'liq yo'lni bosib ko'ring: botga video → matn → tasdiqlash → tayyor video.
